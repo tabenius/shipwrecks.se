@@ -1,0 +1,405 @@
+import express from 'express';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import Stripe from 'stripe';
+import multer from 'multer';
+import { parse } from 'csv-parse';
+import fs from 'fs/promises';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import simpleGit from 'simple-git';
+import bodyParser from 'body-parser';
+
+// ESM dirname workaround
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Load environment variables
+dotenv.config();
+
+// Initialize Express
+const app = express();
+const PORT = process.env.PORT || 3001;
+
+// Initialize Stripe
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+  apiVersion: '2023-10-16',
+});
+
+// Middleware
+app.use(cors({
+  origin: process.env.ALLOWED_ORIGINS?.split(',') || 'http://localhost:3000',
+  credentials: true
+}));
+app.use(bodyParser.json());
+app.use(bodyParser.urlencoded({ extended: true }));
+
+// Configure multer for file uploads
+const storage = multer.diskStorage({
+  destination: async (req, file, cb) => {
+    const uploadDir = process.env.UPLOAD_DIR || './uploads';
+    try {
+      await fs.mkdir(uploadDir, { recursive: true });
+      cb(null, uploadDir);
+    } catch (error) {
+      cb(error, null);
+    }
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+  }
+});
+
+const upload = multer({
+  storage: storage,
+  limits: {
+    fileSize: parseInt(process.env.MAX_FILE_SIZE) || 10 * 1024 * 1024 // 10MB default
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = ['.csv', '.tsv', '.txt'];
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (allowedTypes.includes(ext)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only CSV, TSV, and TXT files are allowed'));
+    }
+  }
+});
+
+// ============================================================================
+// STRIPE ROUTES
+// ============================================================================
+
+// Get Stripe publishable key
+app.get('/api/config', (req, res) => {
+  res.json({
+    publishableKey: process.env.STRIPE_PUBLISHABLE_KEY,
+  });
+});
+
+// Create payment intent
+app.post('/api/create-payment-intent', async (req, res) => {
+  try {
+    const { amount, currency = 'usd', description } = req.body;
+
+    if (!amount || amount < 50) {
+      return res.status(400).json({ error: 'Amount must be at least $0.50' });
+    }
+
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: Math.round(amount), // Amount in cents
+      currency,
+      description: description || 'Shipwreck Explorer Premium',
+      automatic_payment_methods: {
+        enabled: true,
+      },
+    });
+
+    res.json({
+      clientSecret: paymentIntent.client_secret,
+      paymentIntentId: paymentIntent.id,
+    });
+  } catch (error) {
+    console.error('Payment intent creation error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Stripe webhook handler
+app.post('/api/webhook', bodyParser.raw({ type: 'application/json' }), async (req, res) => {
+  const sig = req.headers['stripe-signature'];
+  let event;
+
+  try {
+    event = stripe.webhooks.constructEvent(
+      req.body,
+      sig,
+      process.env.STRIPE_WEBHOOK_SECRET
+    );
+  } catch (err) {
+    console.error('Webhook signature verification failed:', err.message);
+    return res.status(400).send(`Webhook Error: ${err.message}`);
+  }
+
+  // Handle the event
+  switch (event.type) {
+    case 'payment_intent.succeeded':
+      const paymentIntent = event.data.object;
+      console.log('PaymentIntent was successful!', paymentIntent.id);
+      // TODO: Grant access to premium features
+      break;
+    case 'payment_intent.payment_failed':
+      console.log('Payment failed:', event.data.object.id);
+      break;
+    default:
+      console.log(`Unhandled event type ${event.type}`);
+  }
+
+  res.json({ received: true });
+});
+
+// Create checkout session
+app.post('/api/create-checkout-session', async (req, res) => {
+  try {
+    const { priceId, successUrl, cancelUrl } = req.body;
+
+    const session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      line_items: [
+        {
+          price: priceId,
+          quantity: 1,
+        },
+      ],
+      success_url: successUrl || 'http://localhost:3000/success',
+      cancel_url: cancelUrl || 'http://localhost:3000/cancel',
+    });
+
+    res.json({ sessionId: session.id, url: session.url });
+  } catch (error) {
+    console.error('Checkout session creation error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============================================================================
+// CSV IMPORT ROUTES
+// ============================================================================
+
+// Parse CSV data
+async function parseCSV(filePath, delimiter = ',') {
+  const fileContent = await fs.readFile(filePath, 'utf-8');
+  
+  return new Promise((resolve, reject) => {
+    const records = [];
+    const parser = parse({
+      delimiter,
+      columns: true,
+      skip_empty_lines: true,
+      trim: true
+    });
+
+    parser.on('readable', function() {
+      let record;
+      while ((record = parser.read()) !== null) {
+        records.push(record);
+      }
+    });
+
+    parser.on('error', reject);
+    parser.on('end', () => resolve(records));
+
+    parser.write(fileContent);
+    parser.end();
+  });
+}
+
+// Validate and normalize wreck data
+function validateWreck(wreck, index) {
+  const errors = [];
+  
+  // Required fields
+  if (!wreck.name) errors.push('Missing name');
+  if (!wreck.latitude) errors.push('Missing latitude');
+  if (!wreck.longitude) errors.push('Missing longitude');
+  if (!wreck.year) errors.push('Missing year');
+  if (!wreck.description) errors.push('Missing description');
+  
+  // Validate data types
+  const lat = parseFloat(wreck.latitude);
+  const lng = parseFloat(wreck.longitude);
+  const year = parseInt(wreck.year);
+  
+  if (isNaN(lat) || lat < -90 || lat > 90) {
+    errors.push('Invalid latitude (must be -90 to 90)');
+  }
+  
+  if (isNaN(lng) || lng < -180 || lng > 180) {
+    errors.push('Invalid longitude (must be -180 to 180)');
+  }
+  
+  if (isNaN(year)) {
+    errors.push('Invalid year (must be a number)');
+  }
+  
+  if (errors.length > 0) {
+    return { valid: false, errors, row: index + 2 }; // +2 for header and 0-index
+  }
+  
+  return {
+    valid: true,
+    data: {
+      id: Date.now() + index,
+      name: wreck.name.trim(),
+      latitude: lat,
+      longitude: lng,
+      year: year,
+      description: wreck.description?.trim() || '',
+      miscellaneous: wreck.miscellaneous?.trim() || '',
+      userNote: '',
+      images: []
+    }
+  };
+}
+
+// Upload and parse CSV
+app.post('/api/import/upload', upload.single('file'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+
+    const delimiter = req.body.delimiter || (req.file.originalname.endsWith('.tsv') ? '\t' : ',');
+    
+    // Parse CSV
+    const records = await parseCSV(req.file.path, delimiter);
+    
+    // Validate records
+    const validWrecks = [];
+    const errors = [];
+    
+    records.forEach((record, index) => {
+      const result = validateWreck(record, index);
+      if (result.valid) {
+        validWrecks.push(result.data);
+      } else {
+        errors.push(result);
+      }
+    });
+    
+    // Clean up uploaded file
+    await fs.unlink(req.file.path);
+    
+    res.json({
+      success: true,
+      total: records.length,
+      valid: validWrecks.length,
+      invalid: errors.length,
+      wrecks: validWrecks,
+      errors: errors
+    });
+    
+  } catch (error) {
+    console.error('CSV import error:', error);
+    
+    // Clean up file on error
+    if (req.file) {
+      try {
+        await fs.unlink(req.file.path);
+      } catch (e) {
+        // Ignore cleanup errors
+      }
+    }
+    
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Import from server file
+app.post('/api/import/server', async (req, res) => {
+  try {
+    const { filename, delimiter = ',' } = req.body;
+    
+    if (!filename) {
+      return res.status(400).json({ error: 'Filename is required' });
+    }
+    
+    // Security: Only allow files from data directory
+    const dataDir = path.join(__dirname, '..', 'data');
+    const filePath = path.join(dataDir, path.basename(filename));
+    
+    // Check if file exists
+    try {
+      await fs.access(filePath);
+    } catch (error) {
+      return res.status(404).json({ error: 'File not found on server' });
+    }
+    
+    // Parse CSV
+    const records = await parseCSV(filePath, delimiter);
+    
+    // Validate records
+    const validWrecks = [];
+    const errors = [];
+    
+    records.forEach((record, index) => {
+      const result = validateWreck(record, index);
+      if (result.valid) {
+        validWrecks.push(result.data);
+      } else {
+        errors.push(result);
+      }
+    });
+    
+    res.json({
+      success: true,
+      total: records.length,
+      valid: validWrecks.length,
+      invalid: errors.length,
+      wrecks: validWrecks,
+      errors: errors
+    });
+    
+  } catch (error) {
+    console.error('Server CSV import error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============================================================================
+// GIT ROUTES
+// ============================================================================
+
+// Save wrecks and commit to Git
+app.post('/api/wrecks/save', async (req, res) => {
+  try {
+    const { wrecks, commitMessage = 'Update wrecks data' } = req.body;
+    
+    if (!Array.isArray(wrecks)) {
+      return res.status(400).json({ error: 'Wrecks must be an array' });
+    }
+    
+    // Path to wrecks.json
+    const wrecksPath = path.join(__dirname, '..', 'src', 'data', 'wrecks.json');
+    
+    // Write to file
+    await fs.writeFile(
+      wrecksPath,
+      JSON.stringify(wrecks, null, 2),
+      'utf-8'
+    );
+    
+    res.json({
+	  success: true,
+	  message: 'Wrecks saved',
+    });
+
+  } catch (error) {
+    console.error('Save error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+// ============================================================================
+// HEALTH CHECK
+// ============================================================================
+
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    stripe: !!process.env.STRIPE_SECRET_KEY,
+  });
+});
+
+// ============================================================================
+// START SERVER
+// ============================================================================
+
+app.listen(PORT, () => {
+  console.log(`\n🚢 Shipwreck Server running on port ${PORT}`);
+  console.log(`📊 Health check: http://localhost:${PORT}/api/health`);
+  console.log(`💳 Stripe: ${process.env.STRIPE_SECRET_KEY ? 'Configured' : 'Not configured'}`);
+});
+
+export default app;
