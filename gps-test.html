@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPS Test - Shipwreck Explorer</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: #f3f4f6;
+        }
+        #map {
+            width: 100vw;
+            height: calc(100vh - 60px);
+        }
+        .controls {
+            height: 60px;
+            background: white;
+            border-bottom: 2px solid #e5e7eb;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            gap: 15px;
+        }
+        button {
+            padding: 8px 16px;
+            border: 1px solid #d1d5db;
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        button:hover {
+            background: #f3f4f6;
+        }
+        button.active {
+            background: #3b82f6;
+            color: white;
+            border-color: #3b82f6;
+        }
+        .status {
+            margin-left: auto;
+            color: #6b7280;
+            font-size: 14px;
+        }
+        .error {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #ef4444;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            z-index: 9999;
+        }
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(59, 130, 246, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        <button id="gpsBtn">📍 Enable GPS</button>
+        <button id="centerBtn" disabled>🎯 Center on Me</button>
+        <div class="status" id="status">GPS: Disabled</div>
+    </div>
+    <div id="map"></div>
+    
+    <script>
+        // Initialize map centered on Sweden
+        const map = L.map('map').setView([62.0, 15.0], 5);
+        
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19
+        }).addTo(map);
+        
+        // Sample Swedish shipwrecks
+        const wrecks = [
+            { name: 'Vasa', lat: 59.3293, lng: 18.0686, year: 1628 },
+            { name: 'Kronan', lat: 57.7089, lng: 11.9746, year: 1676 },
+            { name: 'Sveaborg', lat: 58.5877, lng: 16.1829, year: 1742 },
+            { name: 'Baltic Star', lat: 60.1282, lng: 19.5426, year: 1892 },
+            { name: 'Malmö Trader', lat: 56.8770, lng: 14.1618, year: 1943 }
+        ];
+        
+        // Add wreck markers
+        wrecks.forEach(wreck => {
+            const marker = L.circleMarker([wreck.lat, wreck.lng], {
+                radius: 8,
+                fillColor: '#f97316',
+                color: 'white',
+                weight: 2,
+                fillOpacity: 0.8
+            }).addTo(map);
+            
+            marker.bindPopup(`
+                <strong>${wreck.name}</strong><br/>
+                Sunk: ${wreck.year}
+            `);
+        });
+        
+        // GPS state
+        let tracking = false;
+        let watchId = null;
+        let userMarker = null;
+        let accuracyCircle = null;
+        let userLocation = null;
+        
+        // UI elements
+        const gpsBtn = document.getElementById('gpsBtn');
+        const centerBtn = document.getElementById('centerBtn');
+        const status = document.getElementById('status');
+        
+        // Toggle GPS tracking
+        gpsBtn.addEventListener('click', () => {
+            if (tracking) {
+                stopTracking();
+            } else {
+                startTracking();
+            }
+        });
+        
+        // Center map on user location
+        centerBtn.addEventListener('click', () => {
+            if (userLocation) {
+                map.setView([userLocation.lat, userLocation.lng], 12);
+            }
+        });
+        
+        function startTracking() {
+            if (!navigator.geolocation) {
+                showError('GPS not supported by your browser');
+                return;
+            }
+            
+            watchId = navigator.geolocation.watchPosition(
+                (position) => {
+                    const { latitude, longitude, accuracy } = position.coords;
+                    userLocation = { lat: latitude, lng: longitude, accuracy };
+                    
+                    updateUserMarker(latitude, longitude, accuracy);
+                    tracking = true;
+                    
+                    gpsBtn.textContent = '📍 Disable GPS';
+                    gpsBtn.classList.add('active');
+                    centerBtn.disabled = false;
+                    status.textContent = `GPS: Active (±${Math.round(accuracy)}m)`;
+                    hideError();
+                },
+                (error) => {
+                    let message = 'Unknown GPS error';
+                    switch (error.code) {
+                        case error.PERMISSION_DENIED:
+                            message = 'Location access denied';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            message = 'Location unavailable';
+                            break;
+                        case error.TIMEOUT:
+                            message = 'Location request timeout';
+                            break;
+                    }
+                    showError(message);
+                    stopTracking();
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 5000
+                }
+            );
+        }
+        
+        function stopTracking() {
+            if (watchId) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+            }
+            
+            if (userMarker) {
+                map.removeLayer(userMarker);
+                userMarker = null;
+            }
+            
+            if (accuracyCircle) {
+                map.removeLayer(accuracyCircle);
+                accuracyCircle = null;
+            }
+            
+            tracking = false;
+            userLocation = null;
+            
+            gpsBtn.textContent = '📍 Enable GPS';
+            gpsBtn.classList.remove('active');
+            centerBtn.disabled = true;
+            status.textContent = 'GPS: Disabled';
+        }
+        
+        function updateUserMarker(lat, lng, accuracy) {
+            // Remove existing markers
+            if (userMarker) map.removeLayer(userMarker);
+            if (accuracyCircle) map.removeLayer(accuracyCircle);
+            
+            // Create custom pulsing marker
+            const userIcon = L.divIcon({
+                html: `
+                    <div style="position: relative; width: 20px; height: 20px;">
+                        <div style="
+                            position: absolute;
+                            width: 20px;
+                            height: 20px;
+                            background-color: #3b82f6;
+                            border: 3px solid white;
+                            border-radius: 50%;
+                            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+                            animation: pulse 2s infinite;
+                        "></div>
+                    </div>
+                `,
+                className: '',
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
+            });
+            
+            // Add user marker
+            userMarker = L.marker([lat, lng], { icon: userIcon }).addTo(map);
+            
+            // Add accuracy circle
+            accuracyCircle = L.circle([lat, lng], {
+                radius: accuracy,
+                color: '#3b82f6',
+                fillColor: '#3b82f6',
+                fillOpacity: 0.1,
+                weight: 1
+            }).addTo(map);
+            
+            // Add popup
+            userMarker.bindPopup(`
+                <strong>Your Location</strong><br/>
+                Accuracy: ±${Math.round(accuracy)}m
+            `);
+            
+            // Center map on first location fix
+            if (!tracking) {
+                map.setView([lat, lng], 10);
+            }
+        }
+        
+        function showError(message) {
+            hideError(); // Remove existing error
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error';
+            errorDiv.id = 'errorMsg';
+            errorDiv.textContent = message;
+            document.body.appendChild(errorDiv);
+        }
+        
+        function hideError() {
+            const errorMsg = document.getElementById('errorMsg');
+            if (errorMsg) {
+                errorMsg.remove();
+            }
+        }
+    </script>
+</body>
+</html>

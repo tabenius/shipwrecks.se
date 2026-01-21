@@ -1,0 +1,57 @@
+[
+  {
+    "id": 1,
+    "name": "Vasa",
+    "latitude": 59.3293,
+    "longitude": 18.0686,
+    "year": 1628,
+    "description": "Swedish warship that sank on her maiden voyage in Stockholm harbor.",
+    "miscellaneous": "Salvaged and now in museum",
+    "userNote": "",
+    "images": []
+  },
+  {
+    "id": 2,
+    "name": "Kronan",
+    "latitude": 57.7089,
+    "longitude": 11.9746,
+    "year": 1676,
+    "description": "Swedish warship that exploded during the Battle of Öland.",
+    "miscellaneous": "One of the largest warships of its time",
+    "userNote": "",
+    "images": []
+  },
+  {
+    "id": 3,
+    "name": "Sveaborg",
+    "latitude": 58.5877,
+    "longitude": 16.1829,
+    "year": 1742,
+    "description": "Merchant vessel lost in rough seas off Gotland.",
+    "miscellaneous": "Cargo included iron and copper",
+    "userNote": "",
+    "images": []
+  },
+  {
+    "id": 4,
+    "name": "Baltic Star",
+    "latitude": 60.1282,
+    "longitude": 19.5426,
+    "year": 1892,
+    "description": "Steam freighter that struck rocks in the archipelago.",
+    "miscellaneous": "Well-preserved wooden hull",
+    "userNote": "",
+    "images": []
+  },
+  {
+    "id": 5,
+    "name": "Malmö Trader",
+    "latitude": 56.877,
+    "longitude": 14.1618,
+    "year": 1943,
+    "description": "Cargo ship sunk by mine during WWII.",
+    "miscellaneous": "Popular diving site",
+    "userNote": "",
+    "images": []
+  }
+]

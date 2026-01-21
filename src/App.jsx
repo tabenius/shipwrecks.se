@@ -1,0 +1,804 @@
+import React, { useState, useEffect } from 'react';
+import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff } from 'lucide-react';
+import initialWrecksData from './data/wrecks.json';
+import mapLayersConfig from './data/map-layers.json';
+import themesConfig from './data/themes.json';
+
+const ShipwreckExplorer = () => {
+  const [currentView, setCurrentView] = useState('map');
+  const [selectedWreck, setSelectedWreck] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [filter, setFilter] = useState('all');
+  const [theme, setTheme] = useState('light');
+  const [mapLayer, setMapLayer] = useState('osm');
+  const [editingNote, setEditingNote] = useState(false);
+  const [noteText, setNoteText] = useState('');
+  const [copiedCoords, setCopiedCoords] = useState(false);
+  const [leafletLoaded, setLeafletLoaded] = useState(false);
+  const [userLocation, setUserLocation] = useState(null);
+  const [trackingLocation, setTrackingLocation] = useState(false);
+  const [locationError, setLocationError] = useState(null);
+  const [locationWatchId, setLocationWatchId] = useState(null);
+  const [layerChooserVisible, setLayerChooserVisible] = useState(false);
+
+  // Load Leaflet assets
+  useEffect(() => {
+    const loadLeaflet = async () => {
+      if (window.L) {
+        setLeafletLoaded(true);
+        return;
+      }
+
+      const cssLoaded = new Promise((resolve) => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css';
+        link.onload = resolve;
+        document.head.appendChild(link);
+      });
+
+      const jsLoaded = new Promise((resolve) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js';
+        script.onload = resolve;
+        document.head.appendChild(script);
+      });
+
+      await cssLoaded;
+      await jsLoaded;
+      
+      setTimeout(() => {
+        setLeafletLoaded(true);
+      }, 100);
+    };
+
+    loadLeaflet();
+  }, []);
+
+  // Keyboard shortcuts for layer switching
+  useEffect(() => {
+    const handleKeyPress = (e) => {
+      // Only handle if not typing in an input/textarea
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+        return;
+      }
+
+      const layerKeys = {
+        '1': 'osm',           // 1 - OpenStreetMap
+        '2': 'lantmateriet',  // 2 - Lantmäteriet
+        '3': 'navigation',    // 3 - Navigation
+        '4': 'height',        // 4 - Terrain
+        '5': 'satellite',     // 5 - Satellite
+        'l': 'toggle-layers', // L - Toggle layer chooser
+        'L': 'toggle-layers'
+      };
+
+      if (layerKeys[e.key]) {
+        if (e.key === 'l' || e.key === 'L') {
+          setLayerChooserVisible(prev => !prev);
+        } else {
+          setMapLayer(layerKeys[e.key]);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyPress);
+    return () => window.removeEventListener('keydown', handleKeyPress);
+  }, []);
+
+  // Load shipwreck data from JSON file
+  const [wrecks, setWrecks] = useState(initialWrecksData);
+
+  // Map layers from JSON
+  const mapLayers = mapLayersConfig;
+
+  // Themes from JSON
+  const themes = themesConfig;
+
+  const currentTheme = themes[theme];
+
+  const filteredWrecks = wrecks.filter(wreck => {
+    if (filter === 'withNotes') return wreck.userNote && wreck.userNote.trim() !== '';
+    if (filter === 'withoutNotes') return !wreck.userNote || wreck.userNote.trim() === '';
+    return true;
+  });
+
+  const handleWreckClick = (wreck) => {
+    setSelectedWreck(wreck);
+    setSidebarOpen(true);
+    setEditingNote(false);
+    setNoteText(wreck.userNote || '');
+  };
+
+  const copyCoordinates = () => {
+    if (selectedWreck) {
+      const coords = `${selectedWreck.latitude}, ${selectedWreck.longitude}`;
+      navigator.clipboard.writeText(coords);
+      setCopiedCoords(true);
+      setTimeout(() => setCopiedCoords(false), 2000);
+    }
+  };
+
+  const saveNote = () => {
+    if (selectedWreck) {
+      const updatedWrecks = wrecks.map(wreck => 
+        wreck.id === selectedWreck.id ? { ...wreck, userNote: noteText } : wreck
+      );
+      setWrecks(updatedWrecks);
+      setSelectedWreck({ ...selectedWreck, userNote: noteText });
+      setEditingNote(false);
+    }
+  };
+
+  const handleImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (file && selectedWreck) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const imageUrl = event.target.result;
+        const updatedWrecks = wrecks.map(wreck => 
+          wreck.id === selectedWreck.id 
+            ? { ...wreck, images: [...(wreck.images || []), { id: Date.now(), url: imageUrl, name: file.name }] }
+            : wreck
+        );
+        setWrecks(updatedWrecks);
+        setSelectedWreck(prev => ({ ...prev, images: [...(prev.images || []), { id: Date.now(), url: imageUrl, name: file.name }] }));
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const removeImage = (imageId) => {
+    if (selectedWreck) {
+      const updatedWrecks = wrecks.map(wreck => 
+        wreck.id === selectedWreck.id 
+          ? { ...wreck, images: wreck.images.filter(img => img.id !== imageId) }
+          : wreck
+      );
+      setWrecks(updatedWrecks);
+      setSelectedWreck(prev => ({ ...prev, images: prev.images.filter(img => img.id !== imageId) }));
+    }
+  };
+
+  // GPS Functions
+  const startLocationTracking = () => {
+    if (!navigator.geolocation) {
+      setLocationError('GPS not supported by browser');
+      return;
+    }
+
+    const watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        const { latitude, longitude, accuracy } = position.coords;
+        setUserLocation({ latitude, longitude, accuracy });
+        setLocationError(null);
+        setTrackingLocation(true);
+      },
+      (error) => {
+        let errorMessage = 'Unknown GPS error';
+        switch (error.code) {
+          case error.PERMISSION_DENIED:
+            errorMessage = 'Location access denied';
+            break;
+          case error.POSITION_UNAVAILABLE:
+            errorMessage = 'Location unavailable';
+            break;
+          case error.TIMEOUT:
+            errorMessage = 'Location request timeout';
+            break;
+        }
+        setLocationError(errorMessage);
+        setTrackingLocation(false);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 5000
+      }
+    );
+
+    setLocationWatchId(watchId);
+  };
+
+  const stopLocationTracking = () => {
+    if (locationWatchId) {
+      navigator.geolocation.clearWatch(locationWatchId);
+      setLocationWatchId(null);
+    }
+    setUserLocation(null);
+    setTrackingLocation(false);
+    setLocationError(null);
+  };
+
+  const toggleLocation = () => {
+    if (trackingLocation) {
+      stopLocationTracking();
+    } else {
+      startLocationTracking();
+    }
+  };
+
+  const calculateDistance = (lat1, lon1, lat2, lon2) => {
+    const R = 6371e3;
+    const φ1 = lat1 * Math.PI / 180;
+    const φ2 = lat2 * Math.PI / 180;
+    const Δφ = (lat2 - lat1) * Math.PI / 180;
+    const Δλ = (lon2 - lon1) * Math.PI / 180;
+
+    const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+              Math.cos(φ1) * Math.cos(φ2) *
+              Math.sin(Δλ/2) * Math.sin(Δλ/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+
+    return R * c;
+  };
+
+  const formatDistance = (meters) => {
+    if (meters < 1000) {
+      return `${Math.round(meters)}m`;
+    } else {
+      return `${(meters / 1000).toFixed(1)}km`;
+    }
+  };
+
+  const MapView = () => {
+    const mapRef = React.useRef(null);
+    const mapInstanceRef = React.useRef(null);
+    const markersRef = React.useRef([]);
+    const currentLayerRef = React.useRef(null);
+    const currentOverlayRef = React.useRef(null);
+    const userMarkerRef = React.useRef(null);
+    const accuracyCircleRef = React.useRef(null);
+
+    useEffect(() => {
+      if (!leafletLoaded || !window.L || !mapRef.current) return;
+
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+      }
+
+      try {
+        mapInstanceRef.current = window.L.map(mapRef.current, {
+          center: [62.0, 15.0],
+          zoom: 5,
+          zoomControl: true,
+          scrollWheelZoom: true
+        });
+
+        const layerConfig = mapLayers[mapLayer];
+        
+        if (layerConfig.overlay && layerConfig.baseUrl) {
+          currentLayerRef.current = window.L.tileLayer(layerConfig.baseUrl, {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19
+          }).addTo(mapInstanceRef.current);
+          
+          currentOverlayRef.current = window.L.tileLayer(layerConfig.url, {
+            attribution: layerConfig.attribution,
+            maxZoom: layerConfig.maxZoom
+          }).addTo(mapInstanceRef.current);
+        } else {
+          currentLayerRef.current = window.L.tileLayer(layerConfig.url, {
+            attribution: layerConfig.attribution,
+            maxZoom: layerConfig.maxZoom
+          }).addTo(mapInstanceRef.current);
+        }
+
+        const shipwreckIcon = window.L.divIcon({
+          html: '<div style="background-color: #f97316; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.4);"></div>',
+          className: 'custom-shipwreck-marker',
+          iconSize: [18, 18],
+          iconAnchor: [9, 9]
+        });
+
+        markersRef.current.forEach(marker => {
+          if (mapInstanceRef.current) {
+            mapInstanceRef.current.removeLayer(marker);
+          }
+        });
+        markersRef.current = [];
+
+        filteredWrecks.forEach(wreck => {
+          const marker = window.L.marker([wreck.latitude, wreck.longitude], {
+            icon: shipwreckIcon
+          }).addTo(mapInstanceRef.current);
+          
+          marker.bindPopup(`
+            <div style="min-width: 220px;">
+              <h3 style="margin: 0 0 8px 0; font-weight: bold;">${wreck.name}</h3>
+              <p style="margin: 0 0 4px 0; font-size: 13px; color: #666;">Year: ${wreck.year}</p>
+              <p style="margin: 0; font-size: 12px; color: #888;">${wreck.description}</p>
+            </div>
+          `);
+          
+          marker.on('click', () => {
+            handleWreckClick(wreck);
+          });
+          
+          markersRef.current.push(marker);
+        });
+
+        // Add user location marker
+        if (userLocation) {
+          if (userMarkerRef.current) {
+            mapInstanceRef.current.removeLayer(userMarkerRef.current);
+          }
+          if (accuracyCircleRef.current) {
+            mapInstanceRef.current.removeLayer(accuracyCircleRef.current);
+          }
+
+          const userIcon = window.L.divIcon({
+            html: `
+              <div style="position: relative; width: 20px; height: 20px;">
+                <div style="
+                  position: absolute;
+                  width: 20px;
+                  height: 20px;
+                  background-color: #3b82f6;
+                  border: 3px solid white;
+                  border-radius: 50%;
+                  box-shadow: 0 0 0 rgba(59, 130, 246, 0.4);
+                  animation: pulse 2s infinite;
+                "></div>
+              </div>
+              <style>
+                @keyframes pulse {
+                  0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+                  70% { box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
+                  100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+                }
+              </style>
+            `,
+            className: 'user-location-marker',
+            iconSize: [20, 20],
+            iconAnchor: [10, 10]
+          });
+
+          userMarkerRef.current = window.L.marker(
+            [userLocation.latitude, userLocation.longitude],
+            { icon: userIcon }
+          ).addTo(mapInstanceRef.current);
+
+          accuracyCircleRef.current = window.L.circle(
+            [userLocation.latitude, userLocation.longitude],
+            {
+              radius: userLocation.accuracy,
+              color: '#3b82f6',
+              fillColor: '#3b82f6',
+              fillOpacity: 0.1,
+              weight: 1
+            }
+          ).addTo(mapInstanceRef.current);
+
+          userMarkerRef.current.bindPopup(`
+            <div style="text-align: center;">
+              <strong>Your Location</strong><br/>
+              Accuracy: ±${Math.round(userLocation.accuracy)}m
+            </div>
+          `);
+
+          mapInstanceRef.current.setView(
+            [userLocation.latitude, userLocation.longitude],
+            Math.max(mapInstanceRef.current.getZoom(), 10)
+          );
+        }
+
+        setTimeout(() => {
+          if (mapInstanceRef.current) {
+            mapInstanceRef.current.invalidateSize();
+          }
+        }, 100);
+
+      } catch (error) {
+        console.error('Error initializing map:', error);
+      }
+    }, [leafletLoaded, filteredWrecks, mapLayer, userLocation]);
+
+    useEffect(() => {
+      return () => {
+        if (mapInstanceRef.current) {
+          if (userMarkerRef.current) {
+            mapInstanceRef.current.removeLayer(userMarkerRef.current);
+          }
+          if (accuracyCircleRef.current) {
+            mapInstanceRef.current.removeLayer(accuracyCircleRef.current);
+          }
+          mapInstanceRef.current.remove();
+          mapInstanceRef.current = null;
+        }
+      };
+    }, []);
+
+    if (!leafletLoaded) {
+      return (
+        <div className={`flex-1 ${currentTheme.cardBg} rounded-lg border ${currentTheme.border} flex items-center justify-center`}>
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
+            <p className={`${currentTheme.textSecondary}`}>Loading map...</p>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className={`flex-1 ${currentTheme.cardBg} rounded-lg border ${currentTheme.border} overflow-hidden relative`}>
+        <div 
+          ref={mapRef} 
+          className="w-full h-full"
+          style={{ minHeight: '400px' }}
+        />
+        
+        {/* Layer selector - bottom left corner, toggleable with 'L' key */}
+        {layerChooserVisible && (
+          <div className={`absolute bottom-4 left-4 rounded-lg border ${currentTheme.border} shadow-xl p-3 z-[1000]`}
+               style={{ backgroundColor: currentTheme.cardBg === 'bg-white' ? '#ffffff' : 
+                                        currentTheme.cardBg === 'bg-gray-800' ? '#1f2937' :
+                                        currentTheme.cardBg === 'bg-yellow-50' ? '#fefce8' :
+                                        currentTheme.cardBg === 'bg-slate-700' ? '#334155' :
+                                        currentTheme.cardBg === 'bg-stone-800' ? '#292524' : '#ffffff' }}>
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center space-x-2">
+                <Map className={`w-4 h-4 ${currentTheme.text}`} />
+                <span className={`text-xs font-semibold ${currentTheme.text}`}>Map Layers</span>
+              </div>
+              <button
+                onClick={() => setLayerChooserVisible(false)}
+                className={`p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-600`}
+                title="Close (L)"
+              >
+                <X className={`w-3 h-3 ${currentTheme.text}`} />
+              </button>
+            </div>
+            <div className="space-y-1">
+              {Object.entries(mapLayers).map(([key, layer]) => {
+                // Map layer keys to their keyboard shortcuts
+                const shortcutMap = {
+                  'osm': '1',
+                  'lantmateriet': '2',
+                  'navigation': '3',
+                  'height': '4',
+                  'satellite': '5'
+                };
+                const shortcut = shortcutMap[key] || '?';
+                const isActive = (mapLayer === key);
+                
+                // Get colors based on theme for inactive buttons
+                let inactiveBg = '#f9fafb'; // light gray
+                let inactiveText = '#111827'; // dark text
+                let inactiveBorder = '#e5e7eb';
+                
+                if (currentTheme.bg.includes('gray-900')) {
+                  // Dark theme
+                  inactiveBg = '#374151';
+                  inactiveText = '#f3f4f6';
+                  inactiveBorder = '#4b5563';
+                } else if (currentTheme.bg.includes('amber-50')) {
+                  // Solarized Light
+                  inactiveBg = '#fef3c7';
+                  inactiveText = '#78350f';
+                  inactiveBorder = '#fcd34d';
+                } else if (currentTheme.bg.includes('slate-800')) {
+                  // Solarized Dark
+                  inactiveBg = '#475569';
+                  inactiveText = '#cbd5e1';
+                  inactiveBorder = '#64748b';
+                } else if (currentTheme.bg.includes('stone-900')) {
+                  // Gruvbox
+                  inactiveBg = '#57534e';
+                  inactiveText = '#fef3c7';
+                  inactiveBorder = '#78716c';
+                }
+                
+                return (
+                  <button
+                    key={key}
+                    onClick={() => setMapLayer(key)}
+                    className="w-full text-left px-2 py-1.5 rounded text-xs transition-all whitespace-nowrap flex items-center justify-between"
+                    style={{
+                      backgroundColor: isActive ? (currentTheme.button.includes('blue') ? '#3b82f6' : 
+                                                  currentTheme.button.includes('cyan') ? '#0891b2' :
+                                                  currentTheme.button.includes('orange') ? '#ea580c' : '#3b82f6') : inactiveBg,
+                      color: isActive ? '#ffffff' : inactiveText,
+                      border: `1px solid ${isActive ? 'transparent' : inactiveBorder}`,
+                      fontWeight: isActive ? '600' : '400',
+                      boxShadow: isActive ? '0 1px 2px 0 rgba(0, 0, 0, 0.05)' : 'none'
+                    }}
+                  >
+                    <span>{layer.name}</span>
+                    <span className="ml-3 text-[10px] font-mono" style={{ opacity: isActive ? 0.8 : 0.6 }}>
+                      {shortcut}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className={`mt-2 pt-2 border-t ${currentTheme.border}`}>
+              <p className={`text-[10px] ${currentTheme.textSecondary} leading-tight`}>
+                Press <kbd className="px-1 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-[9px]">L</kbd> to toggle
+                <br/>
+                Press <kbd className="px-1 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-[9px]">1-5</kbd> to switch layers
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const ListView = () => (
+    <div className={`flex-1 ${currentTheme.cardBg} rounded-lg border ${currentTheme.border} p-4 overflow-y-auto`}>
+      <div className="space-y-4">
+        {filteredWrecks.map(wreck => (
+          <div
+            key={wreck.id}
+            onClick={() => handleWreckClick(wreck)}
+            className={`p-4 border ${currentTheme.border} rounded-lg cursor-pointer hover:shadow-md transition-shadow`}
+          >
+            <div className="flex justify-between items-start">
+              <div className="flex-1">
+                <h3 className={`font-bold ${currentTheme.text} text-lg`}>{wreck.name}</h3>
+                <p className={`${currentTheme.textSecondary} text-sm mt-1`}>Year: {wreck.year}</p>
+                <p className={`${currentTheme.textSecondary} text-sm mt-2`}>{wreck.description}</p>
+              </div>
+              <div className="flex items-center space-x-2 ml-4">
+                {wreck.userNote && wreck.userNote.trim() !== '' && (
+                  <div className={`w-3 h-3 ${currentTheme.accent} rounded-full`} title="Has notes"></div>
+                )}
+                {wreck.images && wreck.images.length > 0 && (
+                  <div className="text-yellow-500 text-sm">📷</div>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  const Sidebar = () => (
+    <div className={`w-96 ${currentTheme.cardBg} border-l ${currentTheme.border} p-6 overflow-y-auto`}>
+      <div className="flex justify-between items-center mb-4">
+        <h2 className={`text-xl font-bold ${currentTheme.text}`}>Wreck Details</h2>
+        <button
+          onClick={() => setSidebarOpen(false)}
+          className={`p-2 rounded-lg ${currentTheme.buttonSecondary}`}
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {selectedWreck && (
+        <div className="space-y-4">
+          <div>
+            <h3 className={`text-2xl font-bold ${currentTheme.text}`}>{selectedWreck.name}</h3>
+            <p className={`${currentTheme.textSecondary}`}>Sunk in {selectedWreck.year}</p>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex justify-between items-center">
+              <span className={`${currentTheme.textSecondary} text-sm`}>Coordinates:</span>
+              <button
+                onClick={copyCoordinates}
+                className={`flex items-center space-x-1 px-2 py-1 rounded text-xs ${currentTheme.buttonSecondary}`}
+              >
+                <Copy className="w-3 h-3" />
+                <span>{copiedCoords ? 'Copied!' : 'Copy'}</span>
+              </button>
+            </div>
+            <p className={`${currentTheme.text} text-sm font-mono`}>
+              {selectedWreck.latitude}, {selectedWreck.longitude}
+            </p>
+          </div>
+
+          {userLocation && (
+            <div>
+              <h4 className={`font-semibold ${currentTheme.text} mb-2`}>Distance from You</h4>
+              <p className={`${currentTheme.textSecondary} text-sm`}>
+                {formatDistance(
+                  calculateDistance(
+                    userLocation.latitude,
+                    userLocation.longitude,
+                    selectedWreck.latitude,
+                    selectedWreck.longitude
+                  )
+                )}
+              </p>
+            </div>
+          )}
+
+          <div>
+            <h4 className={`font-semibold ${currentTheme.text} mb-2`}>Description</h4>
+            <p className={`${currentTheme.textSecondary} text-sm`}>{selectedWreck.description}</p>
+          </div>
+
+          <div>
+            <h4 className={`font-semibold ${currentTheme.text} mb-2`}>Additional Info</h4>
+            <p className={`${currentTheme.textSecondary} text-sm`}>{selectedWreck.miscellaneous}</p>
+          </div>
+
+          <div>
+            <div className="flex justify-between items-center mb-2">
+              <h4 className={`font-semibold ${currentTheme.text}`}>My Notes</h4>
+              {!editingNote && (
+                <button
+                  onClick={() => setEditingNote(true)}
+                  className={`flex items-center space-x-1 px-2 py-1 rounded text-xs ${currentTheme.buttonSecondary}`}
+                >
+                  <Edit2 className="w-3 h-3" />
+                  <span>Edit</span>
+                </button>
+              )}
+            </div>
+            
+            {editingNote ? (
+              <div className="space-y-2">
+                <textarea
+                  value={noteText}
+                  onChange={(e) => setNoteText(e.target.value)}
+                  className={`w-full h-24 p-2 border ${currentTheme.border} rounded-lg resize-none ${currentTheme.cardBg} ${currentTheme.text}`}
+                  placeholder="Add your notes about this wreck..."
+                />
+                <div className="flex space-x-2">
+                  <button
+                    onClick={saveNote}
+                    className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
+                  >
+                    Save
+                  </button>
+                  <button
+                    onClick={() => setEditingNote(false)}
+                    className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className={`${currentTheme.textSecondary} text-sm min-h-[2rem] p-2 border ${currentTheme.border} rounded-lg`}>
+                {selectedWreck.userNote || 'No notes yet. Click Edit to add notes.'}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <div className="flex justify-between items-center mb-2">
+              <h4 className={`font-semibold ${currentTheme.text}`}>Images</h4>
+              <label className={`flex items-center space-x-1 px-2 py-1 rounded text-xs cursor-pointer ${currentTheme.buttonSecondary}`}>
+                <Upload className="w-3 h-3" />
+                <span>Upload</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-2">
+              {selectedWreck.images && selectedWreck.images.map(image => (
+                <div key={image.id} className="relative group">
+                  <img
+                    src={image.url}
+                    alt={image.name}
+                    className="w-full h-20 object-cover rounded-lg border border-gray-300"
+                  />
+                  <button
+                    onClick={() => removeImage(image.id)}
+                    className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className={`min-h-screen ${currentTheme.bg}`}>
+      <header className={`${currentTheme.cardBg} border-b ${currentTheme.border} p-4`}>
+        <div className="flex justify-between items-center">
+          <h1 className={`text-2xl font-bold ${currentTheme.text}`}>Swedish Shipwreck Explorer</h1>
+          
+          <div className="flex items-center space-x-4">
+            <button
+              onClick={toggleLocation}
+              className={`px-3 py-1 rounded-lg border flex items-center space-x-2 ${
+                trackingLocation 
+                  ? `${currentTheme.button} text-white` 
+                  : `${currentTheme.buttonSecondary}`
+              }`}
+              title={trackingLocation ? 'Disable GPS (G)' : 'Enable GPS (G)'}
+            >
+              {trackingLocation ? (
+                <Navigation className="w-4 h-4" />
+              ) : (
+                <NavigationOff className="w-4 h-4" />
+              )}
+              <span className="text-sm">
+                {trackingLocation ? 'GPS On' : 'GPS'}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setLayerChooserVisible(prev => !prev)}
+              className={`px-3 py-1 rounded-lg border flex items-center space-x-2 ${
+                layerChooserVisible
+                  ? `${currentTheme.button} text-white`
+                  : `${currentTheme.buttonSecondary}`
+              }`}
+              title="Toggle map layers (L)"
+            >
+              <Map className="w-4 h-4" />
+              <span className="text-sm">Layers</span>
+            </button>
+
+            <select
+              value={theme}
+              onChange={(e) => setTheme(e.target.value)}
+              className={`px-3 py-1 rounded-lg border ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text}`}
+            >
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+              <option value="solarizedLight">Solarized Light</option>
+              <option value="solarizedDark">Solarized Dark</option>
+              <option value="gruvbox">Gruvbox</option>
+            </select>
+
+            <select
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className={`px-3 py-1 rounded-lg border ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text}`}
+            >
+              <option value="all">All Wrecks</option>
+              <option value="withNotes">With Notes</option>
+              <option value="withoutNotes">Without Notes</option>
+            </select>
+
+            <div className="flex border rounded-lg overflow-hidden">
+              <button
+                onClick={() => setCurrentView('map')}
+                className={`px-3 py-1 flex items-center space-x-1 ${
+                  currentView === 'map' ? currentTheme.button + ' text-white' : currentTheme.buttonSecondary
+                }`}
+              >
+                <Map className="w-4 h-4" />
+                <span>Map</span>
+              </button>
+              <button
+                onClick={() => setCurrentView('list')}
+                className={`px-3 py-1 flex items-center space-x-1 ${
+                  currentView === 'list' ? currentTheme.button + ' text-white' : currentTheme.buttonSecondary
+                }`}
+              >
+                <List className="w-4 h-4" />
+                <span>List</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {locationError && (
+        <div className="fixed bottom-4 right-4 bg-red-500 text-white px-4 py-2 rounded-lg shadow-lg z-50">
+          {locationError}
+        </div>
+      )}
+
+      <div className="flex h-[calc(100vh-80px)]">
+        <div className="flex-1 p-4">
+          {currentView === 'map' ? <MapView /> : <ListView />}
+        </div>
+        
+        {sidebarOpen && <Sidebar />}
+      </div>
+    </div>
+  );
+};
+
+export default ShipwreckExplorer;
