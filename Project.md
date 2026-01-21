@@ -1,211 +1,300 @@
-# Swedish Shipwreck Explorer
+# Svenska Vrakutforskaren (Swedish Shipwreck Explorer)
 
-## Project Overview
-Interactive React web application for exploring and documenting Swedish shipwrecks. Features an interactive Leaflet map centered on Sweden with clickable markers representing historical shipwreck locations. Users can view detailed information about each wreck, add personal research notes, attach images, and filter wrecks based on documentation status.
+## Projektöversikt
+Interaktiv React-webbapplikation för att utforska och dokumentera svenska skeppsvrak. Innehåller en interaktiv Leaflet-karta centrerad över Sverige med klickbara markörer som representerar historiska vrakplatser. Användare kan visa detaljerad information om varje vrak, lägga till personliga forskningsanteckningar, bifoga bilder och filtrera vrak baserat på dokumentationsstatus.
 
-## Technology Stack
+Applikationen har stöd för flera kartlager inklusive Lantmäteriet, djupkartor, navigationskartor, höjdkartor och satellitbilder.
+
+## Teknikstack
 - **Frontend Framework**: React 18.2.0
 - **Build Tool**: Vite 5.0.0
-- **Mapping Library**: Leaflet 1.9.4 (loaded via CDN)
-- **Icons**: Lucide React 0.263.1
+- **Kartbibliotek**: Leaflet 1.9.4 (laddas via CDN)
+- **Ikoner**: Lucide React 0.263.1
 - **Styling**: Tailwind CSS utility classes
-- **Map Tiles**: OpenStreetMap
+- **Kartkällor**: Lantmäteriet, OpenStreetMap, OpenSeaMap, ESRI
 
-## Core Features
+## Huvudfunktioner
 
-### Interactive Map View
-- Real Leaflet map centered on Sweden (62.0°N, 15.0°E, zoom level 5)
-- OpenStreetMap tile layer for geographic context
-- Custom blue circular markers for each shipwreck
-- Clickable markers open detailed sidebar
-- Popup previews on marker hover showing wreck name, year, and description
-- Pan and zoom navigation with scroll wheel support
+### Flera Kartlager
+Applikationen stöder sex olika kartlager med enkel växling:
 
-### List View
-- Alternative view displaying all wrecks as cards
-- Shows wreck name, year, description
-- Visual indicators for wrecks with notes (colored dot) and images (camera emoji)
-- Click any card to open detailed sidebar
-- Works with filtering system
+1. **Lantmäteriet Topografisk** (Standard svensk topografisk karta)
+   - URL: Lantmäteriet WMTS-tjänst
+   - Bäst för svensk terränginformation
+   - Max zoom: 18
 
-### Detailed Sidebar
-- Opens on wreck selection (map marker click or list item click)
-- Displays comprehensive wreck information:
-  - Name and year sunk
-  - Coordinates with one-click copy-to-clipboard button
-  - Full description
-  - Miscellaneous/additional information
-- User notes system with add/edit functionality
-- Image attachment capability with upload and delete
-- Close button returns to map/list view
+2. **Sjökort (Navigation)**
+   - Kombinerar OpenStreetMap bas med OpenSeaMap navigationsöverlägg
+   - Visar navigationsmärken, fyrar, djupmätningar
+   - Idealisk för sjöfartsplanering
+   - Max zoom: 18
 
-### Filtering System
-- **All Wrecks**: Display every shipwreck in database
-- **With Notes**: Show only wrecks that have user notes
-- **Without Notes**: Show only wrecks lacking user notes
-- Filters apply to both map markers and list view
+3. **Djupkarta (Depth)**
+   - Placeholder för framtida djupdataintegration
+   - Max zoom: 15
+   - Notering: Kräver anpassad datakälla
 
-### Theme System
-Five distinct color themes with instant switching:
-1. **Light**: Clean whites, grays, blue accents
-2. **Dark**: Dark grays, blue accents, high contrast
-3. **Solarized Light**: Warm cream background, muted cyan/yellow palette
-4. **Solarized Dark**: Dark blue-gray with classic Solarized colors
-5. **Gruvbox**: Warm dark brown background, orange/yellow accents
+4. **Höjdkarta (Terrain)**
+   - ESRI World Terrain Base
+   - Visar topografisk relief och höjddata
+   - Max zoom: 16
 
-Theme definitions stored in centralized object with properties:
-- `bg`: Background color
-- `cardBg`: Card/container background
-- `text`: Primary text color
-- `textSecondary`: Secondary/muted text
-- `border`: Border color
-- `accent`: Accent color for markers/dots
-- `button`: Primary button styling
-- `buttonSecondary`: Secondary button styling
+5. **Satellit**
+   - ESRI World Imagery
+   - Högupplösta satellitbilder
+   - Max zoom: 18
 
-### Data Management
-- In-memory state management (React useState)
-- User notes and images persist during session
-- Each wreck object contains:
-  - `id`: Unique identifier
-  - `longitude`: Geographic longitude
-  - `latitude`: Geographic latitude
-  - `name`: Wreck name
-  - `year`: Year sunk
-  - `description`: Historical description
-  - `miscellaneous`: Additional information
-  - `userNote`: User-added notes (string)
-  - `images`: Array of attached images (base64 encoded)
+6. **OpenStreetMap**
+   - Standard OSM-kartlager
+   - Community-driven kartdata
+   - Max zoom: 19
 
-### Image Handling
-- File upload via hidden input triggered by button
-- FileReader API converts images to base64 data URLs
-- Images stored in wreck object with unique ID and filename
-- Grid display (2 columns) in sidebar
-- Hover-to-reveal delete button for each image
-- Supports all standard image formats
+### Kartlagerväxlare
+- Flytande överlägg i kartvy (övre högra hörnet)
+- Visar alla tillgängliga kartlager
+- Aktiv layer markerad med orangefärgad accentfärg
+- Byter kartunderlag dynamiskt utan att ladda om kartan
 
-## Sample Data
-Application includes 5 historically-based Swedish shipwrecks:
+### Interaktiv Kartvy
+- Riktig Leaflet-karta centrerad över Sverige (62.0°N, 15.0°E, zoomnivå 5)
+- Valbara kartlager för olika användningsområden
+- Anpassade orangefärgade cirkelmarkörer för varje vrak
+- Klickbara markörer öppnar detaljerad sidopanel
+- Popup-förhandsvisningar vid hover som visar vraknamn, år, djup och beskrivning
+- Pan- och zoomnavigering med scrollhjulsstöd
 
-1. **Vasa** (1628) - Stockholm harbor (59.3293°N, 18.0686°E)
-   - Famous warship, sank on maiden voyage
-   - Now in museum
+### Listvy
+- Alternativ vy som visar alla vrak som kort
+- Visar vraknamn, år, djup, beskrivning
+- Visuella indikatorer för vrak med anteckningar (färgad prick) och bilder (kameraemoji)
+- Klicka på vilket kort som helst för att öppna detaljerad sidopanel
+- Fungerar med filtreringssystem
 
-2. **Kronan** (1676) - Off Öland (57.7089°N, 11.9746°E)
-   - Exploded during Battle of Öland
-   - One of largest warships of its time
+### Detaljerad Sidopanel
+- Öppnas vid val av vrak (klick på kartmarkör eller listobjekt)
+- Visar omfattande vrakinformation:
+  - Namn och år för förlisning
+  - Koordinater med "kopiera till urklipp"-knapp
+  - Djupinformation i meter
+  - Fullständig beskrivning
+  - Övrig/tilläggsinformation
+- Användaranteckningssystem med lägg till/redigera-funktionalitet
+- Bildbifogandekapacitet med uppladdning och radering
+- Stängknapp återgår till kart-/listvy
 
-3. **Sveaborg** (1742) - Off Gotland (58.5877°N, 16.1829°E)
-   - Merchant vessel lost in rough seas
-   - Cargo: iron and copper
+### Filtreringssystem
+- **Alla vrak**: Visa alla vrak i databasen
+- **Med anteckningar**: Visa endast vrak som har användaranteckningar
+- **Utan anteckningar**: Visa endast vrak som saknar användaranteckningar
+- Filter appliceras på både kartmarkörer och listvy
 
-4. **Baltic Star** (1892) - Archipelago (60.1282°N, 19.5426°E)
-   - Steam freighter struck rocks
-   - Well-preserved wooden hull
+### Temasystem
+Fem distinkta färgteman med omedelbar växling:
+1. **Ljust**: Rena vita, grå, blå accenter
+2. **Mörkt**: Mörka grå, blå accenter, hög kontrast
+3. **Solarized Light**: Varm krämfärgad bakgrund, dämpad cyan/gul palett
+4. **Solarized Dark**: Mörk blågrå med klassiska Solarized-färger
+5. **Gruvbox**: Varm mörk brun bakgrund, orange/gula accenter (standard)
 
-5. **Malmö Trader** (1943) - Off Malmö (56.8770°N, 14.1618°E)
-   - WWII cargo ship sunk by mine
-   - Popular diving site
+Temadefinitioner lagras i centraliserat objekt med egenskaper:
+- `bg`: Bakgrundsfärg
+- `cardBg`: Kort/containerbakgrund
+- `text`: Primär textfärg
+- `textSecondary`: Sekundär/dämpad text
+- `border`: Kantfärg
+- `accent`: Accentfärg för markörer/prickar
+- `button`: Primär knappstyling
+- `buttonSecondary`: Sekundär knappstyling
 
-## Architecture & Implementation Details
+### Datahantering
+- Minnesbaserad tillståndshantering (React useState)
+- Användaranteckningar och bilder persisterar under sessionen
+- Varje vrakobjekt innehåller:
+  - `id`: Unik identifierare
+  - `longitude`: Geografisk longitud
+  - `latitude`: Geografisk latitud
+  - `name`: Vraknamn
+  - `year`: År för förlisning
+  - `description`: Historisk beskrivning
+  - `miscellaneous`: Ytterligare information
+  - `depth`: Djup i meter
+  - `userNote`: Användaranteckningar (sträng)
+  - `images`: Array av bifogade bilder (base64-kodade)
 
-### Component Structure
-Single-file component (`App.jsx`) with nested sub-components:
-- `MapView`: Leaflet map initialization and marker management
-- `ListView`: Card-based wreck listing
-- `Sidebar`: Detailed information and editing interface
+### Bildhantering
+- Filuppladdning via dold input utlöst av knapp
+- FileReader API konverterar bilder till base64 data-URLer
+- Bilder lagras i vrakobjekt med unikt ID och filnamn
+- Rutnätsvisning (2 kolumner) i sidopanel
+- Hover-för-att-visa raderingsknapp för varje bild
+- Stöder alla standardbildformat
 
-### Leaflet Integration Strategy
-- Dynamic CDN loading with Promise-based sequencing
-- CSS loads before JS to ensure proper styling
-- `leafletLoaded` state flag prevents premature initialization
-- Loading spinner displayed until Leaflet ready
-- Map instance stored in ref to prevent re-initialization
-- `invalidateSize()` called after mount to fix rendering issues
-- Proper cleanup on component unmount
+## Exempeldata
+Applikationen inkluderar 5 historiskt baserade svenska skeppsvrak:
 
-### State Management Pattern
-- Main application state in parent component
-- Props drilling to child components
-- Marker click handlers trigger state updates
-- Filter changes cause component re-render with new data
+1. **Vasa** (1628) - Stockholms hamn (59.3293°N, 18.0686°E)
+   - Berömt krigsfartyg, sjönk på jungfruresa
+   - Nu på museum
+   - Djup: 32m
 
-### Marker Management
-- Markers stored in ref array for cleanup
-- Re-created when `filteredWrecks` changes
-- Each marker has click event bound to `handleWreckClick`
-- Custom divIcon for consistent styling across themes
-- Popup bound with HTML template string
+2. **Kronan** (1676) - Utanför Öland (57.7089°N, 11.9746°E)
+   - Exploderade under Slaget vid Öland
+   - Ett av tidens största krigsfartyg
+   - Djup: 26m
 
-### Known Limitations
-- Data not persisted between sessions (in-memory only)
-- Base64 image encoding increases memory usage
-- Map tiles require internet connection
-- Single-page application, no routing
-- No backend/database integration
-- Filter logic runs on every render
+3. **Sveaborg** (1742) - Utanför Gotland (58.5877°N, 16.1829°E)
+   - Handelsfartyg förlorat i hårt väder
+   - Last: järn och koppar
+   - Djup: 45m
+
+4. **Baltic Star** (1892) - Skärgården (60.1282°N, 19.5426°E)
+   - Ångfraktare som träffade klippor
+   - Välbevarat träskrov
+   - Djup: 18m
+
+5. **Malmö Trader** (1943) - Utanför Malmö (56.8770°N, 14.1618°E)
+   - WWII-lastfartyg sänkt av mina
+   - Populär dykplats
+   - Djup: 22m
+
+## Arkitektur & Implementeringsdetaljer
+
+### Komponentstruktur
+Single-file-komponent (`src/App.jsx`) exporterad som standard.
+Innehåller nästlade funktionella komponenter definierade inom:
+- `MapView`: Leaflet-kartinitiering och markörhantering
+- `ListView`: Kortbaserad vraklista
+- `Sidebar`: Detaljerad information och redigeringsgränssnitt
+
+Huvudkomponent `ShipwreckExplorer` hanterar allt state och renderar header, vyväxlare och villkorligt renderat innehåll.
+
+### Kartlagersystem
+- Centraliserad `mapLayers`-konfiguration med alla kartlager
+- Varje lager definierar: namn, URL, attribution, maxZoom
+- Navigation-lager använder overlay-mönster (baslager + överlägg)
+- Dynamisk lagerväxling utan kartåterskapning
+- Layer selector UI renderas som flytande överlägg på kartan
+
+### Leaflet-integrationsstrategi
+- Dynamisk CDN-laddning med Promise-baserad sekvensering
+- CSS laddas före JS för att säkerställa korrekt styling
+- `leafletLoaded`-state flag förhindrar för tidig initiering
+- Laddningsspinner visas tills Leaflet är redo
+- Kartinstans lagras i ref för att förhindra återinitiering
+- `invalidateSize()` anropas efter montering för att fixa renderingsproblem
+- Ordentlig städning vid komponentavmontering
+
+### State Management-mönster
+- Huvudapplikationsstatus i föräldrakomponent
+- Props drilling till barnkomponenter
+- Markörklickhanterare utlöser statusuppdateringar
+- Filterändringar orsakar komponentåterrendering med ny data
+- Kartlagerväxlingar utlöser kartlageruppdateringar
+
+### Markörhantering
+- Markörer lagras i ref-array för städning
+- Återskapas när `filteredWrecks` ändras
+- Varje markör har klickhändelse bunden till `handleWreckClick`
+- Anpassad divIcon för konsekvent styling över teman
+- Popup bunden med HTML-mallsträng inklusive djupinformation
+
+### Lokalisering
+- Hela användargränssnittet på svenska
+- Svenska kartlagersnamn
+- Svenska UI-element och etiketter
+- Svenskspråkig dokumentation i kommentarer
+
+### Kända begränsningar
+- Data persisterar inte mellan sessioner (endast i minnet)
+- Base64-bildkodning ökar minnesanvändning
+- Kartplattor kräver internetanslutning
+- Single-page-applikation, ingen routing
+- Ingen backend/databasintegration
+- Filterlogik körs vid varje rendering
+- Djupkarta är placeholder (kräver anpassad datakälla)
 
 ## Installation & Setup
 
 ```bash
-# Navigate to project directory
+# Navigera till projektkatalog
 cd Y:\shipwreck
 
-# Install dependencies
+# Installera beroenden
 npm install
 
-# Run development server
+# Kör utvecklingsserver
 npm run dev
 
-# Build for production
+# Bygg för produktion
 npm run build
 
-# Preview production build
+# Förhandsgranska produktionsbygge
 npm run preview
 ```
 
-## Development Server
-- Default port: 3000
-- Auto-opens browser on start
-- Hot module replacement enabled
+## Utvecklingsserver
+- Standardport: 3000
+- Öppnar webbläsare automatiskt vid start
+- Hot module replacement aktiverat
 
-## File Structure
+## Filstruktur
 ```
 Y:\shipwreck/
-├── index.html          # HTML entry point
-├── package.json        # Dependencies and scripts
-├── vite.config.js      # Vite configuration
-├── Project.md          # This file
+├── index.html          # HTML-startpunkt
+├── package.json        # Beroenden och skript
+├── vite.config.js      # Vite-konfiguration
+├── Project.md          # Denna fil
 └── src/
-    ├── main.jsx        # React app mount point
-    ├── index.css       # Global styles
-    └── App.jsx         # Main application component
+    ├── main.jsx        # React app monteringspunkt
+    ├── index.css       # Globala stilar
+    └── App.jsx         # Huvudapplikationskomponent
 ```
 
-## Future Enhancement Possibilities
-- LocalStorage persistence for notes and images
-- Export/import functionality for user data
-- Search/filter by wreck name or year
-- Clustering for better performance with many wrecks
-- Custom map layers (satellite, nautical charts)
-- Depth information and dive site ratings
-- Historical images/documentation links
-- Integration with maritime archaeology databases
-- Multi-language support (Swedish/English)
-- Print/PDF export of wreck reports
-- Route planning between wrecks
-- Weather/wind data integration for dive planning
+## Framtida förbättringsmöjligheter
+- LocalStorage-persistens för anteckningar och bilder
+- Export/import-funktionalitet för användardata
+- Sök/filtrera efter vraknamn eller år
+- Klustring för bättre prestanda med många vrak
+- Anpassade kartlager (satellitbilder, sjökort)
+- Verklig djupdataintegration från svenska myndigheter
+- Historiska bilder/dokumentationslänkar
+- Integration med maritima arkeologidatabaser
+- Flerspråksstöd (svenska/engelska)
+- Utskrift/PDF-export av vrakrapporter
+- Ruttplanering mellan vrak
+- Väder/vindintegration för dykplanering
+- Tidvatteninformation
+- Dykcertifieringskrav per vrak
+- Community-funktioner (dela vrak, recensioner)
+- Mobil app-version (React Native)
+- Offline-kartcachning
+- GPS-positionsspårning för aktiv navigation
+- Augmented reality-vrakvisualisering
 
-## Browser Compatibility
-- Modern browsers with ES6+ support
-- Requires JavaScript enabled
-- Clipboard API for coordinate copying
-- FileReader API for image uploads
-- Geolocation API not used (fixed coordinates)
+## Webbläsarkompatibilitet
+- Moderna webbläsare med ES6+-stöd
+- Kräver JavaScript aktiverat
+- Clipboard API för koordinatkopiering
+- FileReader API för bilduppladdningar
+- Geolocation API används ej (fasta koordinater)
 
-## Credits
-- Map data: © OpenStreetMap contributors
-- Mapping library: Leaflet
-- Icons: Lucide React
-- Historical wreck information: Based on Swedish maritime history
+## Källor & Attribution
+- Lantmäteriet: © Lantmäteriet - Svensk topografisk kartdata
+- OpenStreetMap: © OpenStreetMap-bidragsgivare
+- OpenSeaMap: © OpenSeaMap-bidragsgivare - Nautisk data
+- ESRI: © ESRI - Satellit- och terrängdata
+- Kartbibliotek: Leaflet
+- Ikoner: Lucide React
+- Historisk vrakinformation: Baserad på svensk maritim historia
+
+## API-nycklar och autentisering
+**Obs**: Lantmäteriets WMTS-tjänst kräver vanligtvis API-nyckel för produktionsanvändning. Den URL som används i denna applikation är för demonstrationssyften. För produktionsanvändning:
+
+1. Registrera på [Lantmäteriets utvecklarportal](https://www.lantmateriet.se/sv/Kartor-och-geografisk-information/geodatatjanster/)
+2. Skaffa API-nyckel
+3. Uppdatera `mapLayers.lantmateriet.url` med din nyckel
+
+Alternativt, använd OpenStreetMap-lagret som standard för offentlig användning utan API-nyckelkrav.
+
+## Licens
+Detta är ett utbildnings-/demonstrationsprojekt. För produktionsanvändning, säkerställ efterlevnad av alla kartdataleverantörers användarvillkor och licenser.
