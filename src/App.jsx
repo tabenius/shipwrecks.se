@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff } from 'lucide-react';
+import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search } from 'lucide-react';
 import initialWrecksData from './data/wrecks.json';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
@@ -10,7 +10,7 @@ const ShipwreckExplorer = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [filter, setFilter] = useState('all');
   const [theme, setTheme] = useState('light');
-  const [mapLayer, setMapLayer] = useState('osm');
+  const [mapLayer, setMapLayer] = useState('satellite');
   const [editingNote, setEditingNote] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [copiedCoords, setCopiedCoords] = useState(false);
@@ -20,6 +20,7 @@ const ShipwreckExplorer = () => {
   const [locationError, setLocationError] = useState(null);
   const [locationWatchId, setLocationWatchId] = useState(null);
   const [layerChooserVisible, setLayerChooserVisible] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Load Leaflet assets
   useEffect(() => {
@@ -97,9 +98,45 @@ const ShipwreckExplorer = () => {
 
   const currentTheme = themes[theme];
 
+  // Search and filter wrecks
   const filteredWrecks = wrecks.filter(wreck => {
-    if (filter === 'withNotes') return wreck.userNote && wreck.userNote.trim() !== '';
-    if (filter === 'withoutNotes') return !wreck.userNote || wreck.userNote.trim() === '';
+    // Apply note filter
+    if (filter === 'withNotes' && (!wreck.userNote || wreck.userNote.trim() === '')) return false;
+    if (filter === 'withoutNotes' && wreck.userNote && wreck.userNote.trim() !== '') return false;
+    
+    // Apply search query
+    if (searchQuery && searchQuery.trim() !== '') {
+      const query = searchQuery.toLowerCase().trim();
+      
+      // Search in name
+      if (wreck.name && wreck.name.toLowerCase().includes(query)) return true;
+      
+      // Search in year (exact match or range)
+      if (wreck.year) {
+        const yearStr = String(wreck.year);
+        if (yearStr.includes(query)) return true;
+        
+        // Support year ranges like "1600-1700"
+        const rangeMatch = query.match(/(\d+)\s*-\s*(\d+)/);
+        if (rangeMatch) {
+          const startYear = parseInt(rangeMatch[1]);
+          const endYear = parseInt(rangeMatch[2]);
+          if (wreck.year >= startYear && wreck.year <= endYear) return true;
+        }
+      }
+      
+      // Search in description
+      if (wreck.description && wreck.description.toLowerCase().includes(query)) return true;
+      
+      // Search in miscellaneous
+      if (wreck.miscellaneous && wreck.miscellaneous.toLowerCase().includes(query)) return true;
+      
+      // Search in user notes
+      if (wreck.userNote && wreck.userNote.toLowerCase().includes(query)) return true;
+      
+      return false;
+    }
+    
     return true;
   });
 
@@ -702,7 +739,7 @@ const ShipwreckExplorer = () => {
   return (
     <div className={`min-h-screen ${currentTheme.bg}`}>
       <header className={`${currentTheme.cardBg} border-b ${currentTheme.border} p-4`}>
-        <div className="flex justify-between items-center">
+        <div className="flex justify-between items-center mb-3">
           <h1 className={`text-2xl font-bold ${currentTheme.text}`}>Swedish Shipwreck Explorer</h1>
           
           <div className="flex items-center space-x-4">
@@ -780,6 +817,32 @@ const ShipwreckExplorer = () => {
                 <span>List</span>
               </button>
             </div>
+          </div>
+        </div>
+        
+        {/* Search box */}
+        <div className="flex items-center space-x-2">
+          <div className={`flex-1 relative`}>
+            <Search className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 ${currentTheme.textSecondary}`} />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search wrecks by name, year, year range (1600-1700), or description..."
+              className={`w-full pl-10 pr-4 py-2 rounded-lg border ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text} placeholder-gray-400 dark:placeholder-gray-500`}
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className={`absolute right-3 top-1/2 transform -translate-y-1/2 ${currentTheme.textSecondary} hover:${currentTheme.text}`}
+                title="Clear search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          <div className={`text-sm ${currentTheme.textSecondary} whitespace-nowrap`}>
+            {filteredWrecks.length} {filteredWrecks.length === 1 ? 'wreck' : 'wrecks'}
           </div>
         </div>
       </header>

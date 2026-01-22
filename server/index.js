@@ -199,28 +199,36 @@ async function parseCSV(filePath, delimiter = ',') {
 function validateWreck(wreck, index) {
   const errors = [];
   
-  // Required fields
-  if (!wreck.name) errors.push('Missing name');
-  if (!wreck.latitude) errors.push('Missing latitude');
-  if (!wreck.longitude) errors.push('Missing longitude');
-  if (!wreck.year) errors.push('Missing year');
-  if (!wreck.description) errors.push('Missing description');
-  
-  // Validate data types
-  const lat = parseFloat(wreck.latitude);
-  const lng = parseFloat(wreck.longitude);
-  const year = parseInt(wreck.year);
-  
-  if (isNaN(lat) || lat < -90 || lat > 90) {
-    errors.push('Invalid latitude (must be -90 to 90)');
+  // Only name is required
+  if (!wreck.name || String(wreck.name).trim() === '') {
+    errors.push('Missing name');
   }
   
-  if (isNaN(lng) || lng < -180 || lng > 180) {
-    errors.push('Invalid longitude (must be -180 to 180)');
+  // Parse latitude if provided
+  let lat = null;
+  if (wreck.latitude !== null && wreck.latitude !== undefined && wreck.latitude !== '') {
+    lat = parseCoordinate(wreck.latitude);
+    if (lat === null || lat < -90 || lat > 90) {
+      errors.push(`Invalid latitude: "${wreck.latitude}" (must be -90 to 90)`);
+    }
   }
   
-  if (isNaN(year)) {
-    errors.push('Invalid year (must be a number)');
+  // Parse longitude if provided
+  let lng = null;
+  if (wreck.longitude !== null && wreck.longitude !== undefined && wreck.longitude !== '') {
+    lng = parseCoordinate(wreck.longitude);
+    if (lng === null || lng < -180 || lng > 180) {
+      errors.push(`Invalid longitude: "${wreck.longitude}" (must be -180 to 180)`);
+    }
+  }
+  
+  // Parse year if provided
+  let year = null;
+  if (wreck.year !== null && wreck.year !== undefined && wreck.year !== '') {
+    year = parseYear(wreck.year);
+    if (year === null) {
+      errors.push(`Invalid year: "${wreck.year}"`);
+    }
   }
   
   if (errors.length > 0) {
@@ -241,6 +249,160 @@ function validateWreck(wreck, index) {
       images: []
     }
   };
+}
+
+// Parse coordinate in various formats
+function parseCoordinate(coord) {
+  if (coord === null || coord === undefined || coord === '') {
+    return null;
+  }
+  
+  // Convert to string for processing
+  let coordStr = String(coord).trim();
+  
+  // Handle empty strings
+  if (!coordStr) return null;
+  
+  // Remove common non-numeric characters but keep minus, decimal, and degree symbols
+  coordStr = coordStr.replace(/[^0-9.\-°′'"NSEW]/gi, ' ');
+  
+  // Try simple decimal format first (most common)
+  let simple = parseFloat(coordStr);
+  if (!isNaN(simple)) {
+    return simple;
+  }
+  
+  // Handle DMS (Degrees Minutes Seconds) format
+  // Examples: 59°19'45"N, 59° 19' 45" N, 59d 19m 45s N
+  const dmsMatch = coordStr.match(/(\d+)[°d]\s*(\d+)?['′m]?\s*(\d+(?:\.\d+)?)?["″s]?\s*([NSEW])?/i);
+  if (dmsMatch) {
+    const degrees = parseFloat(dmsMatch[1]) || 0;
+    const minutes = parseFloat(dmsMatch[2]) || 0;
+    const seconds = parseFloat(dmsMatch[3]) || 0;
+    const direction = dmsMatch[4]?.toUpperCase();
+    
+    let decimal = degrees + (minutes / 60) + (seconds / 3600);
+    
+    // Apply direction
+    if (direction === 'S' || direction === 'W') {
+      decimal = -decimal;
+    }
+    
+    return decimal;
+  }
+  
+  // Handle DM (Degrees Minutes) format
+  // Examples: 59°19.75'N, 59 19.75 N
+  const dmMatch = coordStr.match(/(\d+)[°d]\s*(\d+(?:\.\d+)?)?['′m]?\s*([NSEW])?/i);
+  if (dmMatch) {
+    const degrees = parseFloat(dmMatch[1]) || 0;
+    const minutes = parseFloat(dmMatch[2]) || 0;
+    const direction = dmMatch[3]?.toUpperCase();
+    
+    let decimal = degrees + (minutes / 60);
+    
+    // Apply direction
+    if (direction === 'S' || direction === 'W') {
+      decimal = -decimal;
+    }
+    
+    return decimal;
+  }
+  
+  // Handle decimal with direction suffix
+  // Examples: 59.3293N, 59.3293 N
+  const decimalMatch = coordStr.match(/(\-?\d+\.\d+)\s*([NSEW])?/i);
+  if (decimalMatch) {
+    let decimal = parseFloat(decimalMatch[1]);
+    const direction = decimalMatch[2]?.toUpperCase();
+    
+    // Apply direction if not already negative
+    if (direction === 'S' || direction === 'W') {
+      decimal = Math.abs(decimal) * -1;
+    }
+    
+    return decimal;
+  }
+  
+  return null;
+}
+
+// Parse year in various formats
+function parseYear(yearInput) {
+  if (yearInput === null || yearInput === undefined || yearInput === '') {
+    return null;
+  }
+  
+  // Convert to string for processing
+  let yearStr = String(yearInput).trim();
+  
+  // Handle empty strings
+  if (!yearStr) return null;
+  
+  // Try simple integer parse first
+  let simple = parseInt(yearStr);
+  if (!isNaN(simple) && simple > 0) {
+    // If it's a reasonable year (between 1 and current year + 100)
+    if (simple >= 1 && simple <= new Date().getFullYear() + 100) {
+      return simple;
+    }
+  }
+  
+  // Extract 4-digit year from various formats
+  // Handles: 1628, "1628", "Year 1628", "1628 AD", "c. 1628", "circa 1628", "~1628"
+  const yearMatch = yearStr.match(/\b(\d{3,4})\b/);
+  if (yearMatch) {
+    const year = parseInt(yearMatch[1]);
+    if (year >= 1 && year <= new Date().getFullYear() + 100) {
+      return year;
+    }
+  }
+  
+  // Handle date formats (ISO, US, EU)
+  // Examples: 2024-01-15, 01/15/2024, 15.01.2024, 15-01-2024
+  const dateMatch = yearStr.match(/\b(\d{4})[-\/\.]\d{1,2}[-\/\.]\d{1,2}\b|\b\d{1,2}[-\/\.]\d{1,2}[-\/\.](\d{4})\b/);
+  if (dateMatch) {
+    const year = parseInt(dateMatch[1] || dateMatch[2]);
+    if (year >= 1 && year <= new Date().getFullYear() + 100) {
+      return year;
+    }
+  }
+  
+  // Handle BC/AD notation
+  const bcMatch = yearStr.match(/(\d+)\s*(?:BC|BCE)/i);
+  if (bcMatch) {
+    // Store BC years as negative
+    return -parseInt(bcMatch[1]);
+  }
+  
+  const adMatch = yearStr.match(/(\d+)\s*(?:AD|CE)/i);
+  if (adMatch) {
+    return parseInt(adMatch[1]);
+  }
+  
+  // Handle "early/mid/late" century notation
+  // Example: "early 17th century" -> 1625
+  const centuryMatch = yearStr.match(/(early|mid|late)?\s*(\d{1,2})(?:st|nd|rd|th)?\s*century/i);
+  if (centuryMatch) {
+    const century = parseInt(centuryMatch[2]);
+    const period = centuryMatch[1]?.toLowerCase();
+    
+    let baseYear = (century - 1) * 100;
+    
+    if (period === 'early') {
+      baseYear += 25;
+    } else if (period === 'mid') {
+      baseYear += 50;
+    } else if (period === 'late') {
+      baseYear += 75;
+    } else {
+      baseYear += 50; // Default to middle of century
+    }
+    
+    return baseYear;
+  }
+  
+  return null;
 }
 
 // Upload and parse CSV
