@@ -5,7 +5,7 @@ import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
 
 const ShipwreckExplorer = () => {
-  const [currentView, setCurrentView] = useState('map');
+  const [currentView, setCurrentView] = useState(() => localStorage.getItem('currentView') || 'map');
   const [selectedWreck, setSelectedWreck] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [filter, setFilter] = useState(() => localStorage.getItem('filter') || 'all');
@@ -24,6 +24,10 @@ const ShipwreckExplorer = () => {
   useEffect(() => {
     localStorage.setItem('filter', filter);
   }, [filter]);
+
+  useEffect(() => {
+    localStorage.setItem('currentView', currentView);
+  }, [currentView]);
   const [editingNote, setEditingNote] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [editingField, setEditingField] = useState(null);
