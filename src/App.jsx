@@ -170,6 +170,7 @@ const ShipwreckExplorer = () => {
   const [layerChooserVisible, setLayerChooserVisible] = useState(false);
   const [helpVisible, setHelpVisible] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = React.useRef(null);
   const mapInstanceRef = React.useRef(null);
@@ -1317,13 +1318,24 @@ const ShipwreckExplorer = () => {
             </div>
           </div>
 
-          {/* Mobile hamburger button */}
-          <button
-            onClick={() => setMobileMenuOpen(prev => !prev)}
-            className={`md:hidden p-2 rounded-lg ${currentTheme.cardBg} ${currentTheme.text} border ${currentTheme.border}`}
-          >
-            <Menu className="w-5 h-5" />
-          </button>
+          {/* Mobile buttons */}
+          <div className="md:hidden flex items-center space-x-2">
+            <button
+              onClick={() => {
+                setMobileSearchOpen(true);
+                setTimeout(() => searchInputRef.current?.focus(), 100);
+              }}
+              className={`p-2 rounded-lg ${currentTheme.cardBg} ${currentTheme.text} border ${currentTheme.border}`}
+            >
+              <Search className="w-5 h-5" />
+            </button>
+            <button
+              onClick={() => setMobileMenuOpen(prev => !prev)}
+              className={`p-2 rounded-lg ${currentTheme.cardBg} ${currentTheme.text} border ${currentTheme.border}`}
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Mobile menu dropdown */}
@@ -1422,27 +1434,34 @@ const ShipwreckExplorer = () => {
 
         {/* Search box */}
         <div className="flex items-center space-x-2">
-          <div className={`flex-1 relative`}>
+          {/* Search input (always visible on desktop, expandable on mobile) */}
+          <div className={`${mobileSearchOpen ? 'flex' : 'hidden'} md:flex flex-1 relative`}>
             <Search className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 ${currentTheme.textSecondary}`} />
             <input
               ref={searchInputRef}
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onBlur={() => {
+                if (!searchQuery) setMobileSearchOpen(false);
+              }}
               placeholder={t.search}
-              className={`w-full pl-10 pr-4 py-2 rounded-lg border ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text} placeholder-gray-400 dark:placeholder-gray-500`}
+              className={`w-full pl-10 pr-10 py-2 rounded-lg border ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text} placeholder-gray-400 dark:placeholder-gray-500`}
             />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className={`absolute right-3 top-1/2 transform -translate-y-1/2 ${currentTheme.textSecondary} hover:${currentTheme.text}`}
-                title="Clear search"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
+            <button
+              onClick={() => {
+                setSearchQuery('');
+                setMobileSearchOpen(false);
+              }}
+              className={`absolute right-3 top-1/2 transform -translate-y-1/2 ${currentTheme.textSecondary}`}
+              title="Clear search"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <div className={`text-sm ${currentTheme.textSecondary} whitespace-nowrap hidden sm:block`}>
+
+          {/* Wreck count (hidden on mobile when search is open) */}
+          <div className={`text-sm ${currentTheme.textSecondary} whitespace-nowrap ${mobileSearchOpen ? 'hidden' : 'hidden sm:block'}`}>
             {filteredWrecks.length} {filteredWrecks.length === 1 ? t.wreck : t.wrecks}
           </div>
         </div>
