@@ -138,14 +138,16 @@ const ShipwreckExplorer = () => {
     return () => window.removeEventListener('keydown', handleKeyPress);
   }, []);
 
-  // Load shipwreck data from JSON file, with starred state and notes from localStorage
+  // Load shipwreck data from JSON file, with starred state, notes, and edits from localStorage
   const [wrecks, setWrecks] = useState(() => {
     const starredIds = JSON.parse(localStorage.getItem('starredWrecks') || '[]');
     const savedNotes = JSON.parse(localStorage.getItem('wreckNotes') || '{}');
+    const savedEdits = JSON.parse(localStorage.getItem('wreckEdits') || '{}');
     return initialWrecksData.map(wreck => ({
       ...wreck,
       starred: starredIds.includes(wreck.id),
-      userNote: savedNotes[wreck.id] || wreck.userNote || ''
+      userNote: savedNotes[wreck.id] || wreck.userNote || '',
+      ...savedEdits[wreck.id]
     }));
   });
 
@@ -259,6 +261,11 @@ const ShipwreckExplorer = () => {
       setWrecks(updatedWrecks);
       setSelectedWreck({ ...selectedWreck, [field]: value });
       setEditingField(null);
+      // Persist field edit to localStorage
+      const savedEdits = JSON.parse(localStorage.getItem('wreckEdits') || '{}');
+      if (!savedEdits[selectedWreck.id]) savedEdits[selectedWreck.id] = {};
+      savedEdits[selectedWreck.id][field] = value;
+      localStorage.setItem('wreckEdits', JSON.stringify(savedEdits));
     }
   };
 
@@ -909,6 +916,12 @@ const ShipwreckExplorer = () => {
                         setWrecks(updatedWrecks);
                         setSelectedWreck({ ...selectedWreck, latitude: lat, longitude: lng });
                         setEditingField(null);
+                        // Persist coordinates to localStorage
+                        const savedEdits = JSON.parse(localStorage.getItem('wreckEdits') || '{}');
+                        if (!savedEdits[selectedWreck.id]) savedEdits[selectedWreck.id] = {};
+                        savedEdits[selectedWreck.id].latitude = lat;
+                        savedEdits[selectedWreck.id].longitude = lng;
+                        localStorage.setItem('wreckEdits', JSON.stringify(savedEdits));
                       }
                     }}
                     className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
