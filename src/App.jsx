@@ -138,12 +138,14 @@ const ShipwreckExplorer = () => {
     return () => window.removeEventListener('keydown', handleKeyPress);
   }, []);
 
-  // Load shipwreck data from JSON file, with starred state from localStorage
+  // Load shipwreck data from JSON file, with starred state and notes from localStorage
   const [wrecks, setWrecks] = useState(() => {
     const starredIds = JSON.parse(localStorage.getItem('starredWrecks') || '[]');
+    const savedNotes = JSON.parse(localStorage.getItem('wreckNotes') || '{}');
     return initialWrecksData.map(wreck => ({
       ...wreck,
-      starred: starredIds.includes(wreck.id)
+      starred: starredIds.includes(wreck.id),
+      userNote: savedNotes[wreck.id] || wreck.userNote || ''
     }));
   });
 
@@ -224,6 +226,10 @@ const ShipwreckExplorer = () => {
       setWrecks(updatedWrecks);
       setSelectedWreck({ ...selectedWreck, userNote: noteText });
       setEditingNote(false);
+      // Persist notes to localStorage
+      const savedNotes = JSON.parse(localStorage.getItem('wreckNotes') || '{}');
+      savedNotes[selectedWreck.id] = noteText;
+      localStorage.setItem('wreckNotes', JSON.stringify(savedNotes));
     }
   };
 
