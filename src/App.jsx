@@ -517,7 +517,7 @@ const ShipwreckExplorer = () => {
 
     if (!leafletLoaded) {
       return (
-        <div className={`flex-1 h-full ${currentTheme.cardBg} rounded-lg border ${currentTheme.border} flex items-center justify-center`}>
+        <div className={`flex-1 h-full flex items-center justify-center`}>
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
             <p className={`${currentTheme.textSecondary}`}>Loading map...</p>
@@ -527,7 +527,7 @@ const ShipwreckExplorer = () => {
     }
 
     return (
-      <div className={`flex-1 ${currentTheme.cardBg} rounded-lg border ${currentTheme.border} overflow-hidden relative h-full`}>
+      <div className={`flex-1 overflow-hidden relative h-full`}>
         <div
           ref={mapRef}
           className="w-full h-full absolute inset-0"
@@ -1110,7 +1110,7 @@ const ShipwreckExplorer = () => {
       )}
 
       <div className="flex flex-1 overflow-hidden">
-        <div className="flex-1 p-4 flex flex-col">
+        <div className={`flex-1 flex flex-col ${currentView === 'list' ? 'p-4' : ''}`}>
           {currentView === 'map' ? <MapView /> : <ListView />}
         </div>
         
