@@ -9,7 +9,18 @@ const ShipwreckExplorer = () => {
   const [selectedWreck, setSelectedWreck] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [filter, setFilter] = useState(() => localStorage.getItem('filter') || 'all');
-  const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'solarizedGruvbox');
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem('theme');
+    if (saved) return saved;
+    // Detect system theme preference
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+      return 'light';
+    }
+    return 'solarizedLight';
+  });
   const [mapLayer, setMapLayer] = useState(() => localStorage.getItem('mapLayer') || 'satellite');
   const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'en');
 

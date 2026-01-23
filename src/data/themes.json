@@ -5,9 +5,9 @@
     "text": "text-gray-900",
     "textSecondary": "text-gray-600",
     "border": "border-gray-200",
-    "accent": "bg-blue-500",
-    "accentHover": "bg-blue-600",
-    "button": "bg-blue-500 hover:bg-blue-600",
+    "accent": "bg-sky-500",
+    "accentHover": "bg-sky-600",
+    "button": "bg-sky-500 hover:bg-sky-600",
     "buttonSecondary": "bg-gray-200 hover:bg-gray-300 text-gray-800"
   },
   "dark": {
@@ -16,9 +16,9 @@
     "text": "text-gray-100",
     "textSecondary": "text-gray-300",
     "border": "border-gray-700",
-    "accent": "bg-blue-600",
-    "accentHover": "bg-blue-700",
-    "button": "bg-blue-600 hover:bg-blue-700",
+    "accent": "bg-sky-500",
+    "accentHover": "bg-sky-600",
+    "button": "bg-sky-500 hover:bg-sky-600",
     "buttonSecondary": "bg-gray-700 hover:bg-gray-600 text-gray-200"
   },
   "solarizedLight": {
@@ -27,9 +27,9 @@
     "text": "text-gray-700",
     "textSecondary": "text-gray-600",
     "border": "border-yellow-200",
-    "accent": "bg-cyan-600",
-    "accentHover": "bg-cyan-700",
-    "button": "bg-cyan-600 hover:bg-cyan-700",
+    "accent": "bg-sky-500",
+    "accentHover": "bg-sky-600",
+    "button": "bg-sky-500 hover:bg-sky-600",
     "buttonSecondary": "bg-yellow-200 hover:bg-yellow-300 text-gray-700"
   },
   "solarizedDark": {
@@ -38,9 +38,9 @@
     "text": "text-cyan-100",
     "textSecondary": "text-cyan-200",
     "border": "border-slate-600",
-    "accent": "bg-cyan-500",
-    "accentHover": "bg-cyan-600",
-    "button": "bg-cyan-500 hover:bg-cyan-600",
+    "accent": "bg-sky-500",
+    "accentHover": "bg-sky-600",
+    "button": "bg-sky-500 hover:bg-sky-600",
     "buttonSecondary": "bg-slate-600 hover:bg-slate-500 text-cyan-100"
   },
   "solarizedGruvbox": {
@@ -49,9 +49,9 @@
     "text": "text-teal-100",
     "textSecondary": "text-teal-200",
     "border": "border-stone-700",
-    "accent": "bg-teal-600",
-    "accentHover": "bg-teal-700",
-    "button": "bg-teal-600 hover:bg-teal-700",
+    "accent": "bg-sky-500",
+    "accentHover": "bg-sky-600",
+    "button": "bg-sky-500 hover:bg-sky-600",
     "buttonSecondary": "bg-stone-700 hover:bg-stone-600 text-teal-100"
   }
 }
