@@ -29,6 +29,7 @@ const ShipwreckExplorer = () => {
   const [layerChooserVisible, setLayerChooserVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = React.useRef(null);
+  const mapInstanceRef = React.useRef(null);
 
   // Load Leaflet assets
   useEffect(() => {
@@ -78,12 +79,12 @@ const ShipwreckExplorer = () => {
         '3': 'navigation',    // 3 - Navigation
         '4': 'height',        // 4 - Terrain
         '5': 'satellite',     // 5 - Satellite
-        'l': 'toggle-layers', // L - Toggle layer chooser
-        'L': 'toggle-layers'
+        'm': 'toggle-layers', // M - Toggle layer chooser
+        'M': 'toggle-layers'
       };
 
       if (layerKeys[e.key]) {
-        if (e.key === 'l' || e.key === 'L') {
+        if (e.key === 'm' || e.key === 'M') {
           setLayerChooserVisible(prev => !prev);
         } else {
           setMapLayer(layerKeys[e.key]);
@@ -94,6 +95,29 @@ const ShipwreckExplorer = () => {
       if (e.key === '/') {
         e.preventDefault();
         searchInputRef.current?.focus();
+      }
+
+      // Map zoom controls
+      if (e.key === '+' || e.key === '=') {
+        mapInstanceRef.current?.zoomIn();
+      }
+      if (e.key === '-') {
+        mapInstanceRef.current?.zoomOut();
+      }
+
+      // Map pan controls (vim-style)
+      const panAmount = 100;
+      if (e.key === 'h') {
+        mapInstanceRef.current?.panBy([-panAmount, 0]);
+      }
+      if (e.key === 'l') {
+        mapInstanceRef.current?.panBy([panAmount, 0]);
+      }
+      if (e.key === 'j') {
+        mapInstanceRef.current?.panBy([0, panAmount]);
+      }
+      if (e.key === 'k') {
+        mapInstanceRef.current?.panBy([0, -panAmount]);
       }
     };
 
@@ -352,7 +376,6 @@ const ShipwreckExplorer = () => {
 
   const MapView = () => {
     const mapRef = React.useRef(null);
-    const mapInstanceRef = React.useRef(null);
     const markersRef = React.useRef([]);
     const currentLayerRef = React.useRef(null);
     const currentOverlayRef = React.useRef(null);
@@ -570,7 +593,7 @@ const ShipwreckExplorer = () => {
               <button
                 onClick={() => setLayerChooserVisible(false)}
                 className={`p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-600`}
-                title="Close (L)"
+                title="Close (M)"
               >
                 <X className={`w-3 h-3 ${currentTheme.text}`} />
               </button>
@@ -640,7 +663,7 @@ const ShipwreckExplorer = () => {
             </div>
             <div className={`mt-2 pt-2 border-t ${currentTheme.border}`}>
               <p className={`text-[10px] ${currentTheme.textSecondary} leading-tight`}>
-                Press <kbd className="px-1 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-[9px]">L</kbd> to toggle
+                Press <kbd className="px-1 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-[9px]">M</kbd> to toggle
                 <br/>
                 Press <kbd className="px-1 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-[9px]">1-5</kbd> to switch layers
               </p>
