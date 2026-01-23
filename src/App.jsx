@@ -11,6 +11,119 @@ const ShipwreckExplorer = () => {
   const [filter, setFilter] = useState(() => localStorage.getItem('filter') || 'all');
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'solarizedGruvbox');
   const [mapLayer, setMapLayer] = useState(() => localStorage.getItem('mapLayer') || 'satellite');
+  const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'en');
+
+  // Translations
+  const translations = {
+    en: {
+      title: 'Swedish Shipwreck Explorer',
+      search: 'Search wrecks...',
+      wrecks: 'wrecks',
+      wreck: 'wreck',
+      gps: 'GPS',
+      gpsOn: 'GPS On',
+      layers: 'Layers',
+      theme: 'Theme',
+      filter: 'Filter',
+      view: 'View',
+      map: 'Map',
+      list: 'List',
+      allWrecks: 'All Wrecks',
+      starred: 'Starred',
+      withNotes: 'With Notes',
+      withoutNotes: 'Without Notes',
+      wreckDetails: 'Wreck Details',
+      name: 'Name',
+      yearSunk: 'Year Sunk',
+      coordinates: 'Coordinates',
+      copy: 'Copy',
+      copied: 'Copied!',
+      distanceFromYou: 'Distance from You',
+      description: 'Description',
+      additionalInfo: 'Additional Info',
+      myNotes: 'My Notes',
+      noNotes: 'No notes yet. Click Edit to add notes.',
+      images: 'Images',
+      upload: 'Upload',
+      save: 'Save',
+      cancel: 'Cancel',
+      edit: 'Edit',
+      unknown: 'Unknown',
+      addToFavorites: 'Add to favorites',
+      removeFromFavorites: 'Remove from favorites',
+      keyboardShortcuts: 'Keyboard Shortcuts',
+      navigation: 'Navigation',
+      panLeft: 'Pan left',
+      panRight: 'Pan right',
+      panUp: 'Pan up',
+      panDown: 'Pan down',
+      zoomIn: 'Zoom in',
+      zoomOut: 'Zoom out',
+      goToGps: 'Go to GPS',
+      mapLayers: 'Map Layers',
+      toggleLayers: 'Toggle layers',
+      general: 'General',
+      searchKey: 'Search',
+      thisHelp: 'This help',
+      closeOverlay: 'Close overlay',
+      language: 'Language',
+    },
+    sv: {
+      title: 'Svenska Vrakutforskaren',
+      search: 'Sök vrak...',
+      wrecks: 'vrak',
+      wreck: 'vrak',
+      gps: 'GPS',
+      gpsOn: 'GPS På',
+      layers: 'Lager',
+      theme: 'Tema',
+      filter: 'Filter',
+      view: 'Vy',
+      map: 'Karta',
+      list: 'Lista',
+      allWrecks: 'Alla vrak',
+      starred: 'Stjärnmärkta',
+      withNotes: 'Med anteckningar',
+      withoutNotes: 'Utan anteckningar',
+      wreckDetails: 'Vrakdetaljer',
+      name: 'Namn',
+      yearSunk: 'År sjunket',
+      coordinates: 'Koordinater',
+      copy: 'Kopiera',
+      copied: 'Kopierat!',
+      distanceFromYou: 'Avstånd från dig',
+      description: 'Beskrivning',
+      additionalInfo: 'Övrig info',
+      myNotes: 'Mina anteckningar',
+      noNotes: 'Inga anteckningar än. Klicka Redigera för att lägga till.',
+      images: 'Bilder',
+      upload: 'Ladda upp',
+      save: 'Spara',
+      cancel: 'Avbryt',
+      edit: 'Redigera',
+      unknown: 'Okänt',
+      addToFavorites: 'Lägg till favoriter',
+      removeFromFavorites: 'Ta bort från favoriter',
+      keyboardShortcuts: 'Tangentbordsgenvägar',
+      navigation: 'Navigering',
+      panLeft: 'Panorera vänster',
+      panRight: 'Panorera höger',
+      panUp: 'Panorera upp',
+      panDown: 'Panorera ner',
+      zoomIn: 'Zooma in',
+      zoomOut: 'Zooma ut',
+      goToGps: 'Gå till GPS',
+      mapLayers: 'Kartlager',
+      toggleLayers: 'Växla lager',
+      general: 'Allmänt',
+      searchKey: 'Sök',
+      thisHelp: 'Denna hjälp',
+      closeOverlay: 'Stäng overlay',
+      language: 'Språk',
+    }
+  };
+
+  const t = translations[language] || translations.en;
 
   // Persist theme and mapLayer to localStorage
   useEffect(() => {
@@ -28,6 +141,10 @@ const ShipwreckExplorer = () => {
   useEffect(() => {
     localStorage.setItem('currentView', currentView);
   }, [currentView]);
+
+  useEffect(() => {
+    localStorage.setItem('language', language);
+  }, [language]);
   const [editingNote, setEditingNote] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [editingField, setEditingField] = useState(null);
@@ -291,7 +408,7 @@ const ShipwreckExplorer = () => {
 
   const formatYear = (year) => {
     if (year === null || year === undefined || year === '') {
-      return 'Unknown';
+      return t.unknown;
     }
     return year;
   };
@@ -519,7 +636,7 @@ const ShipwreckExplorer = () => {
           marker.bindPopup(`
             <div style="min-width: 220px;">
               <h3 style="margin: 0 0 8px 0; font-weight: bold;">${wreck.name}</h3>
-              <p style="margin: 0 0 4px 0; font-size: 13px; color: #666;">Year: ${wreck.year ?? 'Unknown'}</p>
+              <p style="margin: 0 0 4px 0; font-size: 13px; color: #666;">Year: ${wreck.year ?? t.unknown}</p>
               <p style="margin: 0; font-size: 12px; color: #888;">${wreck.description || ''}</p>
             </div>
           `);
@@ -527,7 +644,7 @@ const ShipwreckExplorer = () => {
           const distanceText = userLocation
             ? ` - ${formatDistance(calculateDistance(userLocation.latitude, userLocation.longitude, wreck.latitude, wreck.longitude))}`
             : '';
-          marker.bindTooltip(`${wreck.name} (${wreck.year ?? 'Unknown'})${distanceText}`, {
+          marker.bindTooltip(`${wreck.name} (${wreck.year ?? t.unknown})${distanceText}`, {
             direction: 'top',
             offset: [0, -5]
           });
@@ -774,7 +891,7 @@ const ShipwreckExplorer = () => {
             <div className="flex justify-between items-start">
               <div className="flex-1">
                 <h3 className={`font-bold ${currentTheme.text} text-lg`}>{wreck.name}</h3>
-                <p className={`${currentTheme.textSecondary} text-sm mt-1`}>Year: {wreck.year ?? 'Unknown'}</p>
+                <p className={`${currentTheme.textSecondary} text-sm mt-1`}>Year: {wreck.year ?? t.unknown}</p>
                 <p className={`${currentTheme.textSecondary} text-sm mt-2`}>{wreck.description}</p>
               </div>
               <div className="flex items-center space-x-2 ml-4">
@@ -798,13 +915,13 @@ const ShipwreckExplorer = () => {
   const Sidebar = () => (
     <div className={`w-96 ${currentTheme.cardBg} border-l ${currentTheme.border} p-6 overflow-y-auto`}>
       <div className="flex justify-between items-center mb-4">
-        <h2 className={`text-xl font-bold ${currentTheme.text}`}>Wreck Details</h2>
+        <h2 className={`text-xl font-bold ${currentTheme.text}`}>{t.wreckDetails}</h2>
         <div className="flex items-center space-x-2">
           {selectedWreck && (
             <button
               onClick={() => toggleStarred(selectedWreck.id)}
               className={`p-2 rounded-lg ${currentTheme.buttonSecondary}`}
-              title={selectedWreck.starred ? 'Remove from favorites' : 'Add to favorites'}
+              title={selectedWreck.starred ? t.removeFromFavorites : t.addToFavorites}
             >
               <Star className={`w-4 h-4 ${selectedWreck.starred ? 'fill-yellow-400 text-yellow-400' : ''}`} />
             </button>
@@ -823,7 +940,7 @@ const ShipwreckExplorer = () => {
           {/* Name field */}
           <div>
             <div className="flex justify-between items-center mb-1">
-              <span className={`${currentTheme.textSecondary} text-xs`}>Name</span>
+              <span className={`${currentTheme.textSecondary} text-xs`}>{t.name}</span>
               {editingField !== 'name' && (
                 <button
                   onClick={() => startEditing('name', selectedWreck.name)}
@@ -843,19 +960,19 @@ const ShipwreckExplorer = () => {
                   className={`w-full p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
                 />
                 <div className="flex space-x-2">
-                  <button onClick={() => saveField('name')} className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}>Save</button>
-                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>Cancel</button>
+                  <button onClick={() => saveField('name')} className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}>{t.save}</button>
+                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>{t.cancel}</button>
                 </div>
               </div>
             ) : (
-              <h3 className={`text-2xl font-bold ${currentTheme.text}`}>{selectedWreck.name || 'Unknown'}</h3>
+              <h3 className={`text-2xl font-bold ${currentTheme.text}`}>{selectedWreck.name || t.unknown}</h3>
             )}
           </div>
 
           {/* Year field */}
           <div>
             <div className="flex justify-between items-center mb-1">
-              <span className={`${currentTheme.textSecondary} text-xs`}>Year Sunk</span>
+              <span className={`${currentTheme.textSecondary} text-xs`}>{t.yearSunk}</span>
               {editingField !== 'year' && (
                 <button
                   onClick={() => startEditing('year', selectedWreck.year)}
@@ -876,8 +993,8 @@ const ShipwreckExplorer = () => {
                   className={`w-full p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
                 />
                 <div className="flex space-x-2">
-                  <button onClick={() => saveField('year')} className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}>Save</button>
-                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>Cancel</button>
+                  <button onClick={() => saveField('year')} className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}>{t.save}</button>
+                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>{t.cancel}</button>
                 </div>
               </div>
             ) : (
@@ -888,7 +1005,7 @@ const ShipwreckExplorer = () => {
           {/* Coordinates field */}
           <div className="space-y-2">
             <div className="flex justify-between items-center">
-              <span className={`${currentTheme.textSecondary} text-xs`}>Coordinates</span>
+              <span className={`${currentTheme.textSecondary} text-xs`}>{t.coordinates}</span>
               <div className="flex items-center space-x-1">
                 {editingField !== 'coordinates' && (
                   <button
@@ -911,7 +1028,7 @@ const ShipwreckExplorer = () => {
                   className={`flex items-center space-x-1 px-2 py-1 rounded text-xs ${currentTheme.buttonSecondary}`}
                 >
                   <Copy className="w-3 h-3" />
-                  <span>{copiedCoords ? 'Copied!' : 'Copy'}</span>
+                  <span>{copiedCoords ? t.copied : t.copy}</span>
                 </button>
               </div>
             </div>
@@ -959,7 +1076,7 @@ const ShipwreckExplorer = () => {
                   >
                     Save
                   </button>
-                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>Cancel</button>
+                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>{t.cancel}</button>
                 </div>
               </div>
             ) : (
@@ -971,7 +1088,7 @@ const ShipwreckExplorer = () => {
 
           {userLocation && (
             <div>
-              <h4 className={`font-semibold ${currentTheme.text} mb-2`}>Distance from You</h4>
+              <h4 className={`font-semibold ${currentTheme.text} mb-2`}>{t.distanceFromYou}</h4>
               <p className={`${currentTheme.textSecondary} text-sm`}>
                 {formatDistance(
                   calculateDistance(
@@ -988,7 +1105,7 @@ const ShipwreckExplorer = () => {
           {/* Description field */}
           <div>
             <div className="flex justify-between items-center mb-1">
-              <h4 className={`font-semibold ${currentTheme.text}`}>Description</h4>
+              <h4 className={`font-semibold ${currentTheme.text}`}>{t.description}</h4>
               {editingField !== 'description' && (
                 <button
                   onClick={() => startEditing('description', selectedWreck.description)}
@@ -1007,19 +1124,19 @@ const ShipwreckExplorer = () => {
                   className={`w-full h-24 p-2 border ${currentTheme.border} rounded-lg resize-none ${currentTheme.cardBg} ${currentTheme.text}`}
                 />
                 <div className="flex space-x-2">
-                  <button onClick={() => saveField('description')} className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}>Save</button>
-                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>Cancel</button>
+                  <button onClick={() => saveField('description')} className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}>{t.save}</button>
+                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>{t.cancel}</button>
                 </div>
               </div>
             ) : (
-              <p className={`${currentTheme.textSecondary} text-sm`}>{selectedWreck.description || 'Unknown'}</p>
+              <p className={`${currentTheme.textSecondary} text-sm`}>{selectedWreck.description || t.unknown}</p>
             )}
           </div>
 
           {/* Additional Info field */}
           <div>
             <div className="flex justify-between items-center mb-1">
-              <h4 className={`font-semibold ${currentTheme.text}`}>Additional Info</h4>
+              <h4 className={`font-semibold ${currentTheme.text}`}>{t.additionalInfo}</h4>
               {editingField !== 'miscellaneous' && (
                 <button
                   onClick={() => startEditing('miscellaneous', selectedWreck.miscellaneous)}
@@ -1038,25 +1155,25 @@ const ShipwreckExplorer = () => {
                   className={`w-full h-24 p-2 border ${currentTheme.border} rounded-lg resize-none ${currentTheme.cardBg} ${currentTheme.text}`}
                 />
                 <div className="flex space-x-2">
-                  <button onClick={() => saveField('miscellaneous')} className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}>Save</button>
-                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>Cancel</button>
+                  <button onClick={() => saveField('miscellaneous')} className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}>{t.save}</button>
+                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>{t.cancel}</button>
                 </div>
               </div>
             ) : (
-              <p className={`${currentTheme.textSecondary} text-sm`}>{selectedWreck.miscellaneous || 'Unknown'}</p>
+              <p className={`${currentTheme.textSecondary} text-sm`}>{selectedWreck.miscellaneous || t.unknown}</p>
             )}
           </div>
 
           <div>
             <div className="flex justify-between items-center mb-2">
-              <h4 className={`font-semibold ${currentTheme.text}`}>My Notes</h4>
+              <h4 className={`font-semibold ${currentTheme.text}`}>{t.myNotes}</h4>
               {!editingNote && (
                 <button
                   onClick={() => setEditingNote(true)}
                   className={`flex items-center space-x-1 px-2 py-1 rounded text-xs ${currentTheme.buttonSecondary}`}
                 >
                   <Edit2 className="w-3 h-3" />
-                  <span>Edit</span>
+                  <span>{t.edit}</span>
                 </button>
               )}
             </div>
@@ -1086,17 +1203,17 @@ const ShipwreckExplorer = () => {
               </div>
             ) : (
               <div className={`${currentTheme.textSecondary} text-sm min-h-[2rem] p-2 border ${currentTheme.border} rounded-lg`}>
-                {selectedWreck.userNote || 'No notes yet. Click Edit to add notes.'}
+                {selectedWreck.userNote || t.noNotes}
               </div>
             )}
           </div>
 
           <div>
             <div className="flex justify-between items-center mb-2">
-              <h4 className={`font-semibold ${currentTheme.text}`}>Images</h4>
+              <h4 className={`font-semibold ${currentTheme.text}`}>{t.images}</h4>
               <label className={`flex items-center space-x-1 px-2 py-1 rounded text-xs cursor-pointer ${currentTheme.buttonSecondary}`}>
                 <Upload className="w-3 h-3" />
-                <span>Upload</span>
+                <span>{t.upload}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -1133,7 +1250,7 @@ const ShipwreckExplorer = () => {
     <div className={`h-screen flex flex-col ${currentTheme.bg}`}>
       <header className={`${currentTheme.cardBg} border-b ${currentTheme.border} p-4 flex-shrink-0`}>
         <div className="flex justify-between items-center mb-3">
-          <h1 className={`text-lg md:text-2xl font-bold ${currentTheme.text}`}>Swedish Shipwreck Explorer</h1>
+          <h1 className={`text-lg md:text-2xl font-bold ${currentTheme.text}`}>{t.title}</h1>
 
           {/* Desktop menu */}
           <div className="hidden md:flex items-center space-x-4">
@@ -1152,7 +1269,7 @@ const ShipwreckExplorer = () => {
                 <NavigationOff className="w-4 h-4" />
               )}
               <span className="text-sm">
-                {trackingLocation ? 'GPS On' : 'GPS'}
+                {trackingLocation ? t.gpsOn : t.gps}
               </span>
             </button>
 
@@ -1163,10 +1280,10 @@ const ShipwreckExplorer = () => {
                   ? `${currentTheme.button} text-white`
                   : `${currentTheme.buttonSecondary}`
               }`}
-              title="Toggle map layers (M)"
+              title={`${t.toggleLayers} (M)`}
             >
               <Map className="w-4 h-4" />
-              <span className="text-sm">Layers</span>
+              <span className="text-sm">{t.layers}</span>
             </button>
 
             <select
@@ -1186,10 +1303,19 @@ const ShipwreckExplorer = () => {
               onChange={(e) => setFilter(e.target.value)}
               className={`px-3 py-1 rounded-lg border ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text}`}
             >
-              <option value="all">All Wrecks</option>
-              <option value="starred">Starred</option>
-              <option value="withNotes">With Notes</option>
-              <option value="withoutNotes">Without Notes</option>
+              <option value="all">{t.allWrecks}</option>
+              <option value="starred">{t.starred}</option>
+              <option value="withNotes">{t.withNotes}</option>
+              <option value="withoutNotes">{t.withoutNotes}</option>
+            </select>
+
+            <select
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+              className={`px-3 py-1 rounded-lg border ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text}`}
+            >
+              <option value="en">English</option>
+              <option value="sv">Svenska</option>
             </select>
 
             <div className="flex border rounded-lg overflow-hidden">
@@ -1200,7 +1326,7 @@ const ShipwreckExplorer = () => {
                 }`}
               >
                 <Map className="w-4 h-4" />
-                <span>Map</span>
+                <span>{t.map}</span>
               </button>
               <button
                 onClick={() => setCurrentView('list')}
@@ -1209,7 +1335,7 @@ const ShipwreckExplorer = () => {
                 }`}
               >
                 <List className="w-4 h-4" />
-                <span>List</span>
+                <span>{t.list}</span>
               </button>
             </div>
           </div>
@@ -1227,7 +1353,7 @@ const ShipwreckExplorer = () => {
         {mobileMenuOpen && (
           <div className={`md:hidden mb-3 p-3 rounded-lg border ${currentTheme.border} space-y-3`}>
             <div className="flex items-center justify-between">
-              <span className={`text-sm ${currentTheme.textSecondary}`}>GPS</span>
+              <span className={`text-sm ${currentTheme.textSecondary}`}>{t.gps}</span>
               <button
                 onClick={() => { toggleLocation(); }}
                 className={`px-3 py-1 rounded-lg border flex items-center space-x-2 ${
@@ -1237,12 +1363,11 @@ const ShipwreckExplorer = () => {
                 }`}
               >
                 {trackingLocation ? <Navigation className="w-4 h-4" /> : <NavigationOff className="w-4 h-4" />}
-                <span className="text-sm">{trackingLocation ? 'On' : 'Off'}</span>
               </button>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className={`text-sm ${currentTheme.textSecondary}`}>Layers</span>
+              <span className={`text-sm ${currentTheme.textSecondary}`}>{t.layers}</span>
               <button
                 onClick={() => setLayerChooserVisible(prev => !prev)}
                 className={`px-3 py-1 rounded-lg border flex items-center space-x-2 ${
@@ -1254,7 +1379,7 @@ const ShipwreckExplorer = () => {
             </div>
 
             <div className="flex items-center justify-between">
-              <span className={`text-sm ${currentTheme.textSecondary}`}>Theme</span>
+              <span className={`text-sm ${currentTheme.textSecondary}`}>{t.theme}</span>
               <select
                 value={theme}
                 onChange={(e) => setTheme(e.target.value)}
@@ -1269,21 +1394,33 @@ const ShipwreckExplorer = () => {
             </div>
 
             <div className="flex items-center justify-between">
-              <span className={`text-sm ${currentTheme.textSecondary}`}>Filter</span>
+              <span className={`text-sm ${currentTheme.textSecondary}`}>{t.filter}</span>
               <select
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 className={`px-2 py-1 rounded-lg border ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text} text-sm`}
               >
-                <option value="all">All Wrecks</option>
-                <option value="starred">Starred</option>
-                <option value="withNotes">With Notes</option>
-                <option value="withoutNotes">Without Notes</option>
+                <option value="all">{t.allWrecks}</option>
+                <option value="starred">{t.starred}</option>
+                <option value="withNotes">{t.withNotes}</option>
+                <option value="withoutNotes">{t.withoutNotes}</option>
               </select>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className={`text-sm ${currentTheme.textSecondary}`}>View</span>
+              <span className={`text-sm ${currentTheme.textSecondary}`}>{t.language}</span>
+              <select
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+                className={`px-2 py-1 rounded-lg border ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text} text-sm`}
+              >
+                <option value="en">English</option>
+                <option value="sv">Svenska</option>
+              </select>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <span className={`text-sm ${currentTheme.textSecondary}`}>{t.view}</span>
               <div className="flex border rounded-lg overflow-hidden">
                 <button
                   onClick={() => setCurrentView('map')}
@@ -1315,7 +1452,7 @@ const ShipwreckExplorer = () => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search wrecks..."
+              placeholder={t.search}
               className={`w-full pl-10 pr-4 py-2 rounded-lg border ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text} placeholder-gray-400 dark:placeholder-gray-500`}
             />
             {searchQuery && (
@@ -1329,7 +1466,7 @@ const ShipwreckExplorer = () => {
             )}
           </div>
           <div className={`text-sm ${currentTheme.textSecondary} whitespace-nowrap hidden sm:block`}>
-            {filteredWrecks.length} {filteredWrecks.length === 1 ? 'wreck' : 'wrecks'}
+            {filteredWrecks.length} {filteredWrecks.length === 1 ? t.wreck : t.wrecks}
           </div>
         </div>
       </header>
@@ -1344,41 +1481,41 @@ const ShipwreckExplorer = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setHelpVisible(false)}>
           <div className={`${currentTheme.cardBg} ${currentTheme.text} rounded-lg shadow-xl p-6 max-w-md mx-4`} onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">Keyboard Shortcuts</h2>
+              <h2 className="text-xl font-bold">{t.keyboardShortcuts}</h2>
               <button onClick={() => setHelpVisible(false)} className={`p-1 rounded ${currentTheme.buttonSecondary}`}>
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="space-y-3 text-sm">
               <div>
-                <h3 className="font-semibold mb-1">Navigation</h3>
+                <h3 className="font-semibold mb-1">{t.navigation}</h3>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 ${currentTheme.textSecondary}">
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">h</kbd> Pan left</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">l</kbd> Pan right</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">k</kbd> Pan up</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">j</kbd> Pan down</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">+</kbd> Zoom in</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">-</kbd> Zoom out</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">g</kbd> Go to GPS</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">h</kbd> {t.panLeft}</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">l</kbd> {t.panRight}</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">k</kbd> {t.panUp}</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">j</kbd> {t.panDown}</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">+</kbd> {t.zoomIn}</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">-</kbd> {t.zoomOut}</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">g</kbd> {t.goToGps}</span>
                 </div>
               </div>
               <div>
-                <h3 className="font-semibold mb-1">Map Layers</h3>
+                <h3 className="font-semibold mb-1">{t.mapLayers}</h3>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">m</kbd> Toggle layers</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">m</kbd> {t.toggleLayers}</span>
                   <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">1</kbd> OpenStreetMap</span>
                   <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">2</kbd> Lantmäteriet</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">3</kbd> Navigation</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">3</kbd> {t.navigation}</span>
                   <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">4</kbd> Terrain</span>
                   <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">5</kbd> Satellite</span>
                 </div>
               </div>
               <div>
-                <h3 className="font-semibold mb-1">General</h3>
+                <h3 className="font-semibold mb-1">{t.general}</h3>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">/</kbd> Search</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">?</kbd> This help</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">Esc</kbd> Close overlay</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">/</kbd> {t.searchKey}</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">?</kbd> {t.thisHelp}</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">Esc</kbd> {t.closeOverlay}</span>
                 </div>
               </div>
             </div>
