@@ -13,6 +13,8 @@ const ShipwreckExplorer = () => {
   const [mapLayer, setMapLayer] = useState('satellite');
   const [editingNote, setEditingNote] = useState(false);
   const [noteText, setNoteText] = useState('');
+  const [editingField, setEditingField] = useState(null);
+  const [editValues, setEditValues] = useState({});
   const [copiedCoords, setCopiedCoords] = useState(false);
   const [leafletLoaded, setLeafletLoaded] = useState(false);
   const [userLocation, setUserLocation] = useState(null);
@@ -145,6 +147,8 @@ const ShipwreckExplorer = () => {
     setSidebarOpen(true);
     setEditingNote(false);
     setNoteText(wreck.userNote || '');
+    setEditingField(null);
+    setEditValues({});
   };
 
   const copyCoordinates = () => {
@@ -158,13 +162,49 @@ const ShipwreckExplorer = () => {
 
   const saveNote = () => {
     if (selectedWreck) {
-      const updatedWrecks = wrecks.map(wreck => 
+      const updatedWrecks = wrecks.map(wreck =>
         wreck.id === selectedWreck.id ? { ...wreck, userNote: noteText } : wreck
       );
       setWrecks(updatedWrecks);
       setSelectedWreck({ ...selectedWreck, userNote: noteText });
       setEditingNote(false);
     }
+  };
+
+  const startEditing = (field, value) => {
+    setEditingField(field);
+    setEditValues({ ...editValues, [field]: value ?? '' });
+  };
+
+  const cancelEditing = () => {
+    setEditingField(null);
+  };
+
+  const saveField = (field) => {
+    if (selectedWreck) {
+      let value = editValues[field];
+      // Convert year to number if it's the year field and not empty
+      if (field === 'year' && value !== '') {
+        value = parseInt(value, 10) || null;
+      }
+      // Convert coordinates to numbers
+      if (field === 'latitude' || field === 'longitude') {
+        value = parseFloat(value) || 0;
+      }
+      const updatedWrecks = wrecks.map(wreck =>
+        wreck.id === selectedWreck.id ? { ...wreck, [field]: value } : wreck
+      );
+      setWrecks(updatedWrecks);
+      setSelectedWreck({ ...selectedWreck, [field]: value });
+      setEditingField(null);
+    }
+  };
+
+  const formatYear = (year) => {
+    if (year === null || year === undefined || year === '') {
+      return 'Unknown';
+    }
+    return year;
   };
 
   const handleImageUpload = (e) => {
@@ -344,8 +384,8 @@ const ShipwreckExplorer = () => {
           marker.bindPopup(`
             <div style="min-width: 220px;">
               <h3 style="margin: 0 0 8px 0; font-weight: bold;">${wreck.name}</h3>
-              <p style="margin: 0 0 4px 0; font-size: 13px; color: #666;">Year: ${wreck.year}</p>
-              <p style="margin: 0; font-size: 12px; color: #888;">${wreck.description}</p>
+              <p style="margin: 0 0 4px 0; font-size: 13px; color: #666;">Year: ${wreck.year ?? 'Unknown'}</p>
+              <p style="margin: 0; font-size: 12px; color: #888;">${wreck.description || ''}</p>
             </div>
           `);
           
@@ -575,7 +615,7 @@ const ShipwreckExplorer = () => {
             <div className="flex justify-between items-start">
               <div className="flex-1">
                 <h3 className={`font-bold ${currentTheme.text} text-lg`}>{wreck.name}</h3>
-                <p className={`${currentTheme.textSecondary} text-sm mt-1`}>Year: {wreck.year}</p>
+                <p className={`${currentTheme.textSecondary} text-sm mt-1`}>Year: {wreck.year ?? 'Unknown'}</p>
                 <p className={`${currentTheme.textSecondary} text-sm mt-2`}>{wreck.description}</p>
               </div>
               <div className="flex items-center space-x-2 ml-4">
@@ -607,25 +647,147 @@ const ShipwreckExplorer = () => {
 
       {selectedWreck && (
         <div className="space-y-4">
+          {/* Name field */}
           <div>
-            <h3 className={`text-2xl font-bold ${currentTheme.text}`}>{selectedWreck.name}</h3>
-            <p className={`${currentTheme.textSecondary}`}>Sunk in {selectedWreck.year}</p>
+            <div className="flex justify-between items-center mb-1">
+              <span className={`${currentTheme.textSecondary} text-xs`}>Name</span>
+              {editingField !== 'name' && (
+                <button
+                  onClick={() => startEditing('name', selectedWreck.name)}
+                  className={`p-1 rounded ${currentTheme.buttonSecondary}`}
+                  title="Edit name"
+                >
+                  <Edit2 className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+            {editingField === 'name' ? (
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  value={editValues.name || ''}
+                  onChange={(e) => setEditValues({ ...editValues, name: e.target.value })}
+                  className={`w-full p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
+                />
+                <div className="flex space-x-2">
+                  <button onClick={() => saveField('name')} className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}>Save</button>
+                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <h3 className={`text-2xl font-bold ${currentTheme.text}`}>{selectedWreck.name || 'Unknown'}</h3>
+            )}
           </div>
 
+          {/* Year field */}
+          <div>
+            <div className="flex justify-between items-center mb-1">
+              <span className={`${currentTheme.textSecondary} text-xs`}>Year Sunk</span>
+              {editingField !== 'year' && (
+                <button
+                  onClick={() => startEditing('year', selectedWreck.year)}
+                  className={`p-1 rounded ${currentTheme.buttonSecondary}`}
+                  title="Edit year"
+                >
+                  <Edit2 className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+            {editingField === 'year' ? (
+              <div className="space-y-2">
+                <input
+                  type="number"
+                  value={editValues.year || ''}
+                  onChange={(e) => setEditValues({ ...editValues, year: e.target.value })}
+                  placeholder="Enter year or leave empty for unknown"
+                  className={`w-full p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
+                />
+                <div className="flex space-x-2">
+                  <button onClick={() => saveField('year')} className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}>Save</button>
+                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <p className={`${currentTheme.text}`}>{formatYear(selectedWreck.year)}</p>
+            )}
+          </div>
+
+          {/* Coordinates field */}
           <div className="space-y-2">
             <div className="flex justify-between items-center">
-              <span className={`${currentTheme.textSecondary} text-sm`}>Coordinates:</span>
-              <button
-                onClick={copyCoordinates}
-                className={`flex items-center space-x-1 px-2 py-1 rounded text-xs ${currentTheme.buttonSecondary}`}
-              >
-                <Copy className="w-3 h-3" />
-                <span>{copiedCoords ? 'Copied!' : 'Copy'}</span>
-              </button>
+              <span className={`${currentTheme.textSecondary} text-xs`}>Coordinates</span>
+              <div className="flex items-center space-x-1">
+                {editingField !== 'coordinates' && (
+                  <button
+                    onClick={() => {
+                      setEditingField('coordinates');
+                      setEditValues({
+                        ...editValues,
+                        latitude: selectedWreck.latitude,
+                        longitude: selectedWreck.longitude
+                      });
+                    }}
+                    className={`p-1 rounded ${currentTheme.buttonSecondary}`}
+                    title="Edit coordinates"
+                  >
+                    <Edit2 className="w-3 h-3" />
+                  </button>
+                )}
+                <button
+                  onClick={copyCoordinates}
+                  className={`flex items-center space-x-1 px-2 py-1 rounded text-xs ${currentTheme.buttonSecondary}`}
+                >
+                  <Copy className="w-3 h-3" />
+                  <span>{copiedCoords ? 'Copied!' : 'Copy'}</span>
+                </button>
+              </div>
             </div>
-            <p className={`${currentTheme.text} text-sm font-mono`}>
-              {selectedWreck.latitude}, {selectedWreck.longitude}
-            </p>
+            {editingField === 'coordinates' ? (
+              <div className="space-y-2">
+                <div className="flex space-x-2">
+                  <input
+                    type="number"
+                    step="any"
+                    value={editValues.latitude || ''}
+                    onChange={(e) => setEditValues({ ...editValues, latitude: e.target.value })}
+                    placeholder="Latitude"
+                    className={`flex-1 p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
+                  />
+                  <input
+                    type="number"
+                    step="any"
+                    value={editValues.longitude || ''}
+                    onChange={(e) => setEditValues({ ...editValues, longitude: e.target.value })}
+                    placeholder="Longitude"
+                    className={`flex-1 p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
+                  />
+                </div>
+                <div className="flex space-x-2">
+                  <button
+                    onClick={() => {
+                      if (selectedWreck) {
+                        const lat = parseFloat(editValues.latitude) || 0;
+                        const lng = parseFloat(editValues.longitude) || 0;
+                        const updatedWrecks = wrecks.map(wreck =>
+                          wreck.id === selectedWreck.id ? { ...wreck, latitude: lat, longitude: lng } : wreck
+                        );
+                        setWrecks(updatedWrecks);
+                        setSelectedWreck({ ...selectedWreck, latitude: lat, longitude: lng });
+                        setEditingField(null);
+                      }
+                    }}
+                    className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
+                  >
+                    Save
+                  </button>
+                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <p className={`${currentTheme.text} text-sm font-mono`}>
+                {selectedWreck.latitude}, {selectedWreck.longitude}
+              </p>
+            )}
           </div>
 
           {userLocation && (
@@ -644,14 +806,66 @@ const ShipwreckExplorer = () => {
             </div>
           )}
 
+          {/* Description field */}
           <div>
-            <h4 className={`font-semibold ${currentTheme.text} mb-2`}>Description</h4>
-            <p className={`${currentTheme.textSecondary} text-sm`}>{selectedWreck.description}</p>
+            <div className="flex justify-between items-center mb-1">
+              <h4 className={`font-semibold ${currentTheme.text}`}>Description</h4>
+              {editingField !== 'description' && (
+                <button
+                  onClick={() => startEditing('description', selectedWreck.description)}
+                  className={`p-1 rounded ${currentTheme.buttonSecondary}`}
+                  title="Edit description"
+                >
+                  <Edit2 className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+            {editingField === 'description' ? (
+              <div className="space-y-2">
+                <textarea
+                  value={editValues.description || ''}
+                  onChange={(e) => setEditValues({ ...editValues, description: e.target.value })}
+                  className={`w-full h-24 p-2 border ${currentTheme.border} rounded-lg resize-none ${currentTheme.cardBg} ${currentTheme.text}`}
+                />
+                <div className="flex space-x-2">
+                  <button onClick={() => saveField('description')} className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}>Save</button>
+                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <p className={`${currentTheme.textSecondary} text-sm`}>{selectedWreck.description || 'Unknown'}</p>
+            )}
           </div>
 
+          {/* Additional Info field */}
           <div>
-            <h4 className={`font-semibold ${currentTheme.text} mb-2`}>Additional Info</h4>
-            <p className={`${currentTheme.textSecondary} text-sm`}>{selectedWreck.miscellaneous}</p>
+            <div className="flex justify-between items-center mb-1">
+              <h4 className={`font-semibold ${currentTheme.text}`}>Additional Info</h4>
+              {editingField !== 'miscellaneous' && (
+                <button
+                  onClick={() => startEditing('miscellaneous', selectedWreck.miscellaneous)}
+                  className={`p-1 rounded ${currentTheme.buttonSecondary}`}
+                  title="Edit additional info"
+                >
+                  <Edit2 className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+            {editingField === 'miscellaneous' ? (
+              <div className="space-y-2">
+                <textarea
+                  value={editValues.miscellaneous || ''}
+                  onChange={(e) => setEditValues({ ...editValues, miscellaneous: e.target.value })}
+                  className={`w-full h-24 p-2 border ${currentTheme.border} rounded-lg resize-none ${currentTheme.cardBg} ${currentTheme.text}`}
+                />
+                <div className="flex space-x-2">
+                  <button onClick={() => saveField('miscellaneous')} className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}>Save</button>
+                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <p className={`${currentTheme.textSecondary} text-sm`}>{selectedWreck.miscellaneous || 'Unknown'}</p>
+            )}
           </div>
 
           <div>
