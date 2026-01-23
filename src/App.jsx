@@ -386,10 +386,10 @@ const ShipwreckExplorer = () => {
         }
 
         const shipwreckIcon = window.L.divIcon({
-          html: '<div style="background-color: #f97316; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.4);"></div>',
+          html: '<div style="background-color: #f97316; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid white; box-shadow: 0 1px 4px rgba(0,0,0,0.4);"></div>',
           className: 'custom-shipwreck-marker',
-          iconSize: [18, 18],
-          iconAnchor: [9, 9]
+          iconSize: [13, 13],
+          iconAnchor: [6.5, 6.5]
         });
 
         markersRef.current.forEach(marker => {
