@@ -43,17 +43,6 @@
     "button": "bg-cyan-500 hover:bg-cyan-600",
     "buttonSecondary": "bg-slate-600 hover:bg-slate-500 text-cyan-100"
   },
-  "xoria": {
-    "bg": "bg-neutral-900",
-    "cardBg": "bg-neutral-800",
-    "text": "text-neutral-200",
-    "textSecondary": "text-neutral-400",
-    "border": "border-neutral-700",
-    "accent": "bg-sky-600",
-    "accentHover": "bg-sky-700",
-    "button": "bg-sky-600 hover:bg-sky-700",
-    "buttonSecondary": "bg-neutral-700 hover:bg-neutral-600 text-neutral-200"
-  },
   "solarizedGruvbox": {
     "bg": "bg-stone-900",
     "cardBg": "bg-stone-800",
