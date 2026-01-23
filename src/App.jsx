@@ -26,6 +26,7 @@ const ShipwreckExplorer = () => {
   const [trackingLocation, setTrackingLocation] = useState(false);
   const [locationError, setLocationError] = useState(null);
   const [locationWatchId, setLocationWatchId] = useState(null);
+  const [gpsEnabledOnLoad] = useState(() => localStorage.getItem('gpsEnabled') === 'true');
   const [layerChooserVisible, setLayerChooserVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = React.useRef(null);
@@ -346,10 +347,19 @@ const ShipwreckExplorer = () => {
   const toggleLocation = () => {
     if (trackingLocation) {
       stopLocationTracking();
+      localStorage.setItem('gpsEnabled', 'false');
     } else {
       startLocationTracking();
+      localStorage.setItem('gpsEnabled', 'true');
     }
   };
+
+  // Start GPS tracking on load if it was previously enabled
+  useEffect(() => {
+    if (gpsEnabledOnLoad) {
+      startLocationTracking();
+    }
+  }, []);
 
   const calculateDistance = (lat1, lon1, lat2, lon2) => {
     const R = 6371e3;
