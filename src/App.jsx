@@ -8,7 +8,7 @@ const ShipwreckExplorer = () => {
   const [currentView, setCurrentView] = useState('map');
   const [selectedWreck, setSelectedWreck] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState(() => localStorage.getItem('filter') || 'all');
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'solarizedGruvbox');
   const [mapLayer, setMapLayer] = useState(() => localStorage.getItem('mapLayer') || 'satellite');
 
@@ -20,6 +20,10 @@ const ShipwreckExplorer = () => {
   useEffect(() => {
     localStorage.setItem('mapLayer', mapLayer);
   }, [mapLayer]);
+
+  useEffect(() => {
+    localStorage.setItem('filter', filter);
+  }, [filter]);
   const [editingNote, setEditingNote] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [editingField, setEditingField] = useState(null);
