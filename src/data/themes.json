@@ -43,15 +43,26 @@
     "button": "bg-cyan-500 hover:bg-cyan-600",
     "buttonSecondary": "bg-slate-600 hover:bg-slate-500 text-cyan-100"
   },
-  "gruvbox": {
+  "xoria": {
+    "bg": "bg-neutral-900",
+    "cardBg": "bg-neutral-800",
+    "text": "text-neutral-200",
+    "textSecondary": "text-neutral-400",
+    "border": "border-neutral-700",
+    "accent": "bg-sky-600",
+    "accentHover": "bg-sky-700",
+    "button": "bg-sky-600 hover:bg-sky-700",
+    "buttonSecondary": "bg-neutral-700 hover:bg-neutral-600 text-neutral-200"
+  },
+  "solarizedGruvbox": {
     "bg": "bg-stone-900",
     "cardBg": "bg-stone-800",
-    "text": "text-amber-100",
-    "textSecondary": "text-amber-200",
+    "text": "text-teal-100",
+    "textSecondary": "text-teal-200",
     "border": "border-stone-700",
-    "accent": "bg-orange-500",
-    "accentHover": "bg-orange-600",
-    "button": "bg-orange-600 hover:bg-orange-700",
-    "buttonSecondary": "bg-stone-700 hover:bg-stone-600 text-amber-100"
+    "accent": "bg-teal-600",
+    "accentHover": "bg-teal-700",
+    "button": "bg-teal-600 hover:bg-teal-700",
+    "buttonSecondary": "bg-stone-700 hover:bg-stone-600 text-teal-100"
   }
 }

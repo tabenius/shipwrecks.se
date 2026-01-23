@@ -1039,7 +1039,8 @@ const ShipwreckExplorer = () => {
               <option value="dark">Dark</option>
               <option value="solarizedLight">Solarized Light</option>
               <option value="solarizedDark">Solarized Dark</option>
-              <option value="gruvbox">Gruvbox</option>
+              <option value="xoria">Xoria</option>
+              <option value="solarizedGruvbox">Solarized Gruvbox</option>
             </select>
 
             <select
