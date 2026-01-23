@@ -1320,7 +1320,7 @@ const ShipwreckExplorer = () => {
           {/* Mobile hamburger button */}
           <button
             onClick={() => setMobileMenuOpen(prev => !prev)}
-            className={`md:hidden p-2 rounded-lg ${currentTheme.buttonSecondary}`}
+            className={`md:hidden p-2 rounded-lg ${currentTheme.cardBg} ${currentTheme.text} border ${currentTheme.border}`}
           >
             <Menu className="w-5 h-5" />
           </button>
