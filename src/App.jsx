@@ -443,7 +443,12 @@ const ShipwreckExplorer = () => {
               <p style="margin: 0; font-size: 12px; color: #888;">${wreck.description || ''}</p>
             </div>
           `);
-          
+
+          marker.bindTooltip(`${wreck.name} (${wreck.year ?? 'Unknown'})`, {
+            direction: 'top',
+            offset: [0, -5]
+          });
+
           marker.on('click', () => {
             handleWreckClick(wreck);
           });
