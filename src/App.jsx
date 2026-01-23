@@ -138,15 +138,17 @@ const ShipwreckExplorer = () => {
     return () => window.removeEventListener('keydown', handleKeyPress);
   }, []);
 
-  // Load shipwreck data from JSON file, with starred state, notes, and edits from localStorage
+  // Load shipwreck data from JSON file, with starred state, notes, edits, and images from localStorage
   const [wrecks, setWrecks] = useState(() => {
     const starredIds = JSON.parse(localStorage.getItem('starredWrecks') || '[]');
     const savedNotes = JSON.parse(localStorage.getItem('wreckNotes') || '{}');
     const savedEdits = JSON.parse(localStorage.getItem('wreckEdits') || '{}');
+    const savedImages = JSON.parse(localStorage.getItem('wreckImages') || '{}');
     return initialWrecksData.map(wreck => ({
       ...wreck,
       starred: starredIds.includes(wreck.id),
       userNote: savedNotes[wreck.id] || wreck.userNote || '',
+      images: savedImages[wreck.id] || wreck.images || [],
       ...savedEdits[wreck.id]
     }));
   });
@@ -295,13 +297,19 @@ const ShipwreckExplorer = () => {
       const reader = new FileReader();
       reader.onload = (event) => {
         const imageUrl = event.target.result;
-        const updatedWrecks = wrecks.map(wreck => 
-          wreck.id === selectedWreck.id 
-            ? { ...wreck, images: [...(wreck.images || []), { id: Date.now(), url: imageUrl, name: file.name }] }
+        const newImage = { id: Date.now(), url: imageUrl, name: file.name };
+        const updatedImages = [...(selectedWreck.images || []), newImage];
+        const updatedWrecks = wrecks.map(wreck =>
+          wreck.id === selectedWreck.id
+            ? { ...wreck, images: updatedImages }
             : wreck
         );
         setWrecks(updatedWrecks);
-        setSelectedWreck(prev => ({ ...prev, images: [...(prev.images || []), { id: Date.now(), url: imageUrl, name: file.name }] }));
+        setSelectedWreck(prev => ({ ...prev, images: updatedImages }));
+        // Persist images to localStorage
+        const savedImages = JSON.parse(localStorage.getItem('wreckImages') || '{}');
+        savedImages[selectedWreck.id] = updatedImages;
+        localStorage.setItem('wreckImages', JSON.stringify(savedImages));
       };
       reader.readAsDataURL(file);
     }
@@ -309,13 +317,18 @@ const ShipwreckExplorer = () => {
 
   const removeImage = (imageId) => {
     if (selectedWreck) {
-      const updatedWrecks = wrecks.map(wreck => 
-        wreck.id === selectedWreck.id 
-          ? { ...wreck, images: wreck.images.filter(img => img.id !== imageId) }
+      const updatedImages = selectedWreck.images.filter(img => img.id !== imageId);
+      const updatedWrecks = wrecks.map(wreck =>
+        wreck.id === selectedWreck.id
+          ? { ...wreck, images: updatedImages }
           : wreck
       );
       setWrecks(updatedWrecks);
-      setSelectedWreck(prev => ({ ...prev, images: prev.images.filter(img => img.id !== imageId) }));
+      setSelectedWreck(prev => ({ ...prev, images: updatedImages }));
+      // Persist images to localStorage
+      const savedImages = JSON.parse(localStorage.getItem('wreckImages') || '{}');
+      savedImages[selectedWreck.id] = updatedImages;
+      localStorage.setItem('wreckImages', JSON.stringify(savedImages));
     }
   };
 
