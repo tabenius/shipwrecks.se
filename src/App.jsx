@@ -498,9 +498,26 @@ const ShipwreckExplorer = () => {
       };
     }, []);
 
+    // ResizeObserver to handle dynamic sizing
+    useEffect(() => {
+      if (!mapRef.current) return;
+
+      const resizeObserver = new ResizeObserver(() => {
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.invalidateSize();
+        }
+      });
+
+      resizeObserver.observe(mapRef.current);
+
+      return () => {
+        resizeObserver.disconnect();
+      };
+    }, [leafletLoaded]);
+
     if (!leafletLoaded) {
       return (
-        <div className={`flex-1 ${currentTheme.cardBg} rounded-lg border ${currentTheme.border} flex items-center justify-center`}>
+        <div className={`flex-1 h-full ${currentTheme.cardBg} rounded-lg border ${currentTheme.border} flex items-center justify-center`}>
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
             <p className={`${currentTheme.textSecondary}`}>Loading map...</p>
@@ -510,11 +527,10 @@ const ShipwreckExplorer = () => {
     }
 
     return (
-      <div className={`flex-1 ${currentTheme.cardBg} rounded-lg border ${currentTheme.border} overflow-hidden relative`}>
-        <div 
-          ref={mapRef} 
-          className="w-full h-full"
-          style={{ minHeight: '400px' }}
+      <div className={`flex-1 ${currentTheme.cardBg} rounded-lg border ${currentTheme.border} overflow-hidden relative h-full`}>
+        <div
+          ref={mapRef}
+          className="w-full h-full absolute inset-0"
         />
         
         {/* Layer selector - bottom left corner, toggleable with 'L' key */}
@@ -976,8 +992,8 @@ const ShipwreckExplorer = () => {
   );
 
   return (
-    <div className={`min-h-screen ${currentTheme.bg}`}>
-      <header className={`${currentTheme.cardBg} border-b ${currentTheme.border} p-4`}>
+    <div className={`h-screen flex flex-col ${currentTheme.bg}`}>
+      <header className={`${currentTheme.cardBg} border-b ${currentTheme.border} p-4 flex-shrink-0`}>
         <div className="flex justify-between items-center mb-3">
           <h1 className={`text-2xl font-bold ${currentTheme.text}`}>Swedish Shipwreck Explorer</h1>
           
@@ -1093,8 +1109,8 @@ const ShipwreckExplorer = () => {
         </div>
       )}
 
-      <div className="flex h-[calc(100vh-80px)]">
-        <div className="flex-1 p-4">
+      <div className="flex flex-1 overflow-hidden">
+        <div className="flex-1 p-4 flex flex-col">
           {currentView === 'map' ? <MapView /> : <ListView />}
         </div>
         
