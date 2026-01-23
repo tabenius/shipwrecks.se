@@ -454,7 +454,10 @@ const ShipwreckExplorer = () => {
             </div>
           `);
 
-          marker.bindTooltip(`${wreck.name} (${wreck.year ?? 'Unknown'})`, {
+          const distanceText = userLocation
+            ? ` - ${formatDistance(calculateDistance(userLocation.latitude, userLocation.longitude, wreck.latitude, wreck.longitude))}`
+            : '';
+          marker.bindTooltip(`${wreck.name} (${wreck.year ?? 'Unknown'})${distanceText}`, {
             direction: 'top',
             offset: [0, -5]
           });
