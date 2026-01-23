@@ -808,10 +808,10 @@ const ShipwreckExplorer = () => {
               </div>
               <button
                 onClick={() => setLayerChooserVisible(false)}
-                className={`p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-600`}
+                className={`p-1 rounded ${currentTheme.buttonSecondary}`}
                 title="Close (M)"
               >
-                <X className={`w-3 h-3 ${currentTheme.text}`} />
+                <X className="w-3 h-3" />
               </button>
             </div>
             <div className="space-y-1">
@@ -826,51 +826,17 @@ const ShipwreckExplorer = () => {
                 };
                 const shortcut = shortcutMap[key] || '?';
                 const isActive = (mapLayer === key);
-                
-                // Get colors based on theme for inactive buttons
-                let inactiveBg = '#f9fafb'; // light gray
-                let inactiveText = '#111827'; // dark text
-                let inactiveBorder = '#e5e7eb';
-                
-                if (currentTheme.bg.includes('gray-900')) {
-                  // Dark theme
-                  inactiveBg = '#374151';
-                  inactiveText = '#f3f4f6';
-                  inactiveBorder = '#4b5563';
-                } else if (currentTheme.bg.includes('amber-50')) {
-                  // Solarized Light
-                  inactiveBg = '#fef3c7';
-                  inactiveText = '#78350f';
-                  inactiveBorder = '#fcd34d';
-                } else if (currentTheme.bg.includes('slate-800')) {
-                  // Solarized Dark
-                  inactiveBg = '#475569';
-                  inactiveText = '#cbd5e1';
-                  inactiveBorder = '#64748b';
-                } else if (currentTheme.bg.includes('stone-900')) {
-                  // Gruvbox
-                  inactiveBg = '#57534e';
-                  inactiveText = '#fef3c7';
-                  inactiveBorder = '#78716c';
-                }
-                
+
                 return (
                   <button
                     key={key}
                     onClick={() => setMapLayer(key)}
-                    className="w-full text-left px-2 py-1.5 rounded text-xs transition-all whitespace-nowrap flex items-center justify-between"
-                    style={{
-                      backgroundColor: isActive ? (currentTheme.button.includes('blue') ? '#3b82f6' : 
-                                                  currentTheme.button.includes('cyan') ? '#0891b2' :
-                                                  currentTheme.button.includes('orange') ? '#ea580c' : '#3b82f6') : inactiveBg,
-                      color: isActive ? '#ffffff' : inactiveText,
-                      border: `1px solid ${isActive ? 'transparent' : inactiveBorder}`,
-                      fontWeight: isActive ? '600' : '400',
-                      boxShadow: isActive ? '0 1px 2px 0 rgba(0, 0, 0, 0.05)' : 'none'
-                    }}
+                    className={`w-full text-left px-2 py-1.5 rounded text-xs transition-all whitespace-nowrap flex items-center justify-between ${
+                      isActive ? currentTheme.button : currentTheme.buttonSecondary
+                    }`}
                   >
                     <span>{layer.name}</span>
-                    <span className="ml-3 text-[10px] font-mono" style={{ opacity: isActive ? 0.8 : 0.6 }}>
+                    <span className="ml-3 text-[10px] font-mono opacity-70">
                       {shortcut}
                     </span>
                   </button>
