@@ -132,6 +132,11 @@ const ShipwreckExplorer = () => {
       if (e.key === 'k') {
         mapInstanceRef.current?.panBy([0, -panAmount]);
       }
+
+      // Center map on GPS position
+      if (e.key === 'g' && userLocation && mapInstanceRef.current) {
+        mapInstanceRef.current.setView([userLocation.latitude, userLocation.longitude], mapInstanceRef.current.getZoom());
+      }
     };
 
     window.addEventListener('keydown', handleKeyPress);
