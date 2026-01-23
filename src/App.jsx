@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search } from 'lucide-react';
+import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star } from 'lucide-react';
 import initialWrecksData from './data/wrecks.json';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
@@ -105,6 +105,7 @@ const ShipwreckExplorer = () => {
     // Apply note filter
     if (filter === 'withNotes' && (!wreck.userNote || wreck.userNote.trim() === '')) return false;
     if (filter === 'withoutNotes' && wreck.userNote && wreck.userNote.trim() !== '') return false;
+    if (filter === 'starred' && !wreck.starred) return false;
     
     // Apply search query
     if (searchQuery && searchQuery.trim() !== '') {
@@ -205,6 +206,16 @@ const ShipwreckExplorer = () => {
       return 'Unknown';
     }
     return year;
+  };
+
+  const toggleStarred = (wreckId) => {
+    const updatedWrecks = wrecks.map(wreck =>
+      wreck.id === wreckId ? { ...wreck, starred: !wreck.starred } : wreck
+    );
+    setWrecks(updatedWrecks);
+    if (selectedWreck && selectedWreck.id === wreckId) {
+      setSelectedWreck({ ...selectedWreck, starred: !selectedWreck.starred });
+    }
   };
 
   const handleImageUpload = (e) => {
@@ -619,6 +630,9 @@ const ShipwreckExplorer = () => {
                 <p className={`${currentTheme.textSecondary} text-sm mt-2`}>{wreck.description}</p>
               </div>
               <div className="flex items-center space-x-2 ml-4">
+                {wreck.starred && (
+                  <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" title="Starred" />
+                )}
                 {wreck.userNote && wreck.userNote.trim() !== '' && (
                   <div className={`w-3 h-3 ${currentTheme.accent} rounded-full`} title="Has notes"></div>
                 )}
@@ -637,12 +651,23 @@ const ShipwreckExplorer = () => {
     <div className={`w-96 ${currentTheme.cardBg} border-l ${currentTheme.border} p-6 overflow-y-auto`}>
       <div className="flex justify-between items-center mb-4">
         <h2 className={`text-xl font-bold ${currentTheme.text}`}>Wreck Details</h2>
-        <button
-          onClick={() => setSidebarOpen(false)}
-          className={`p-2 rounded-lg ${currentTheme.buttonSecondary}`}
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <div className="flex items-center space-x-2">
+          {selectedWreck && (
+            <button
+              onClick={() => toggleStarred(selectedWreck.id)}
+              className={`p-2 rounded-lg ${currentTheme.buttonSecondary}`}
+              title={selectedWreck.starred ? 'Remove from favorites' : 'Add to favorites'}
+            >
+              <Star className={`w-4 h-4 ${selectedWreck.starred ? 'fill-yellow-400 text-yellow-400' : ''}`} />
+            </button>
+          )}
+          <button
+            onClick={() => setSidebarOpen(false)}
+            className={`p-2 rounded-lg ${currentTheme.buttonSecondary}`}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {selectedWreck && (
@@ -1007,6 +1032,7 @@ const ShipwreckExplorer = () => {
               className={`px-3 py-1 rounded-lg border ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text}`}
             >
               <option value="all">All Wrecks</option>
+              <option value="starred">Starred</option>
               <option value="withNotes">With Notes</option>
               <option value="withoutNotes">Without Notes</option>
             </select>
