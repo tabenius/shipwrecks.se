@@ -413,11 +413,25 @@ const ShipwreckExplorer = () => {
       }
 
       try {
+        const savedMapState = JSON.parse(localStorage.getItem('mapState') || 'null');
+        const initialCenter = savedMapState?.center || [62.0, 15.0];
+        const initialZoom = savedMapState?.zoom || 5;
+
         mapInstanceRef.current = window.L.map(mapRef.current, {
-          center: [62.0, 15.0],
-          zoom: 5,
+          center: initialCenter,
+          zoom: initialZoom,
           zoomControl: true,
           scrollWheelZoom: true
+        });
+
+        // Save map position and zoom on move/zoom
+        mapInstanceRef.current.on('moveend', () => {
+          const center = mapInstanceRef.current.getCenter();
+          const zoom = mapInstanceRef.current.getZoom();
+          localStorage.setItem('mapState', JSON.stringify({
+            center: [center.lat, center.lng],
+            zoom: zoom
+          }));
         });
 
         const layerConfig = mapLayers[mapLayer];
