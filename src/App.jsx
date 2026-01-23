@@ -9,7 +9,7 @@ const ShipwreckExplorer = () => {
   const [selectedWreck, setSelectedWreck] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [filter, setFilter] = useState('all');
-  const [theme, setTheme] = useState('light');
+  const [theme, setTheme] = useState('solarizedGruvbox');
   const [mapLayer, setMapLayer] = useState('satellite');
   const [editingNote, setEditingNote] = useState(false);
   const [noteText, setNoteText] = useState('');
