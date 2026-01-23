@@ -10,12 +10,16 @@ const ShipwreckExplorer = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [filter, setFilter] = useState('all');
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'solarizedGruvbox');
-  const [mapLayer, setMapLayer] = useState('satellite');
+  const [mapLayer, setMapLayer] = useState(() => localStorage.getItem('mapLayer') || 'satellite');
 
-  // Persist theme to localStorage
+  // Persist theme and mapLayer to localStorage
   useEffect(() => {
     localStorage.setItem('theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    localStorage.setItem('mapLayer', mapLayer);
+  }, [mapLayer]);
   const [editingNote, setEditingNote] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [editingField, setEditingField] = useState(null);
