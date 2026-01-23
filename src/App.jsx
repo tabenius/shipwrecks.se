@@ -40,6 +40,7 @@ const ShipwreckExplorer = () => {
   const [locationWatchId, setLocationWatchId] = useState(null);
   const [gpsEnabledOnLoad] = useState(() => localStorage.getItem('gpsEnabled') === 'true');
   const [layerChooserVisible, setLayerChooserVisible] = useState(false);
+  const [helpVisible, setHelpVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = React.useRef(null);
   const mapInstanceRef = React.useRef(null);
@@ -136,6 +137,17 @@ const ShipwreckExplorer = () => {
       // Center map on GPS position
       if (e.key === 'g' && userLocation && mapInstanceRef.current) {
         mapInstanceRef.current.setView([userLocation.latitude, userLocation.longitude], mapInstanceRef.current.getZoom());
+      }
+
+      // Toggle help overlay
+      if (e.key === '?') {
+        setHelpVisible(prev => !prev);
+      }
+
+      // Escape to close overlays
+      if (e.key === 'Escape') {
+        setHelpVisible(false);
+        setLayerChooserVisible(false);
       }
     };
 
@@ -1232,6 +1244,52 @@ const ShipwreckExplorer = () => {
       {locationError && (
         <div className="fixed bottom-4 right-4 bg-red-500 text-white px-4 py-2 rounded-lg shadow-lg z-50">
           {locationError}
+        </div>
+      )}
+
+      {helpVisible && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setHelpVisible(false)}>
+          <div className={`${currentTheme.cardBg} ${currentTheme.text} rounded-lg shadow-xl p-6 max-w-md mx-4`} onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold">Keyboard Shortcuts</h2>
+              <button onClick={() => setHelpVisible(false)} className={`p-1 rounded ${currentTheme.buttonSecondary}`}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-3 text-sm">
+              <div>
+                <h3 className="font-semibold mb-1">Navigation</h3>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1 ${currentTheme.textSecondary}">
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">h</kbd> Pan left</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">l</kbd> Pan right</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">k</kbd> Pan up</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">j</kbd> Pan down</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">+</kbd> Zoom in</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">-</kbd> Zoom out</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">g</kbd> Go to GPS</span>
+                </div>
+              </div>
+              <div>
+                <h3 className="font-semibold mb-1">Map Layers</h3>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">m</kbd> Toggle layers</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">1</kbd> OpenStreetMap</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">2</kbd> Lantmäteriet</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">3</kbd> Navigation</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">4</kbd> Terrain</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">5</kbd> Satellite</span>
+                </div>
+              </div>
+              <div>
+                <h3 className="font-semibold mb-1">General</h3>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">/</kbd> Search</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">?</kbd> This help</span>
+                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">Esc</kbd> Close overlay</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
