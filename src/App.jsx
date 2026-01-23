@@ -23,6 +23,7 @@ const ShipwreckExplorer = () => {
   const [locationWatchId, setLocationWatchId] = useState(null);
   const [layerChooserVisible, setLayerChooserVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = React.useRef(null);
 
   // Load Leaflet assets
   useEffect(() => {
@@ -82,6 +83,12 @@ const ShipwreckExplorer = () => {
         } else {
           setMapLayer(layerKeys[e.key]);
         }
+      }
+
+      // Slash to focus search
+      if (e.key === '/') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
       }
     };
 
@@ -1081,6 +1088,7 @@ const ShipwreckExplorer = () => {
           <div className={`flex-1 relative`}>
             <Search className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 ${currentTheme.textSecondary}`} />
             <input
+              ref={searchInputRef}
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
