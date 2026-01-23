@@ -101,8 +101,14 @@ const ShipwreckExplorer = () => {
     return () => window.removeEventListener('keydown', handleKeyPress);
   }, []);
 
-  // Load shipwreck data from JSON file
-  const [wrecks, setWrecks] = useState(initialWrecksData);
+  // Load shipwreck data from JSON file, with starred state from localStorage
+  const [wrecks, setWrecks] = useState(() => {
+    const starredIds = JSON.parse(localStorage.getItem('starredWrecks') || '[]');
+    return initialWrecksData.map(wreck => ({
+      ...wreck,
+      starred: starredIds.includes(wreck.id)
+    }));
+  });
 
   // Map layers from JSON
   const mapLayers = mapLayersConfig;
@@ -228,6 +234,9 @@ const ShipwreckExplorer = () => {
     if (selectedWreck && selectedWreck.id === wreckId) {
       setSelectedWreck({ ...selectedWreck, starred: !selectedWreck.starred });
     }
+    // Persist starred IDs to localStorage
+    const starredIds = updatedWrecks.filter(w => w.starred).map(w => w.id);
+    localStorage.setItem('starredWrecks', JSON.stringify(starredIds));
   };
 
   const handleImageUpload = (e) => {
