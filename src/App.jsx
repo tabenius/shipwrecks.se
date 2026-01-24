@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, LogIn, LogOut, Eye, Users, Lock } from 'lucide-react';
+import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, Upload as UploadIcon, LogIn, LogOut, Eye, Users, Lock } from 'lucide-react';
 import initialWrecksData from './data/wrecks.json';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
@@ -80,6 +80,7 @@ const ShipwreckExplorer = () => {
       closeOverlay: 'Close overlay',
       language: 'Language',
       export: 'Export',
+      import: 'Import',
       login: 'Login',
       logout: 'Logout',
       username: 'Username',
@@ -144,6 +145,7 @@ const ShipwreckExplorer = () => {
       closeOverlay: 'Stäng overlay',
       language: 'Språk',
       export: 'Exportera',
+      import: 'Importera',
       login: 'Logga in',
       logout: 'Logga ut',
       username: 'Användarnamn',
@@ -682,6 +684,77 @@ const ShipwreckExplorer = () => {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  };
+
+  const importData = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const importObj = JSON.parse(event.target.result);
+
+        // Import settings
+        if (importObj.settings) {
+          if (importObj.settings.theme) setTheme(importObj.settings.theme);
+          if (importObj.settings.language) setLanguage(importObj.settings.language);
+          if (importObj.settings.filter) setFilter(importObj.settings.filter);
+          if (importObj.settings.currentView) setCurrentView(importObj.settings.currentView);
+          if (importObj.settings.mapLayer) setMapLayer(importObj.settings.mapLayer);
+          if (importObj.settings.mapState) {
+            localStorage.setItem('mapState', JSON.stringify(importObj.settings.mapState));
+          }
+        }
+
+        // Import wrecks data
+        if (importObj.wrecks && Array.isArray(importObj.wrecks)) {
+          const starredIds = [];
+          const savedNotes = {};
+          const savedEdits = {};
+          const savedImages = {};
+          const savedVisibility = {};
+
+          const updatedWrecks = initialWrecksData.map(baseWreck => {
+            const importedWreck = importObj.wrecks.find(w => w.id === baseWreck.id);
+            if (importedWreck) {
+              if (importedWreck.starred) starredIds.push(baseWreck.id);
+              if (importedWreck.userNote) savedNotes[baseWreck.id] = importedWreck.userNote;
+              if (importedWreck.images?.length) savedImages[baseWreck.id] = importedWreck.images;
+              if (importedWreck.noteVisibility) savedVisibility[baseWreck.id] = importedWreck.noteVisibility;
+
+              // Save field edits
+              const edits = {};
+              ['name', 'year', 'latitude', 'longitude', 'description', 'miscellaneous'].forEach(field => {
+                if (importedWreck[field] !== undefined && importedWreck[field] !== baseWreck[field]) {
+                  edits[field] = importedWreck[field];
+                }
+              });
+              if (Object.keys(edits).length) savedEdits[baseWreck.id] = edits;
+
+              return {
+                ...baseWreck,
+                ...importedWreck,
+              };
+            }
+            return baseWreck;
+          });
+
+          // Persist to localStorage
+          localStorage.setItem('starredWrecks', JSON.stringify(starredIds));
+          localStorage.setItem('wreckNotes', JSON.stringify(savedNotes));
+          localStorage.setItem('wreckEdits', JSON.stringify(savedEdits));
+          localStorage.setItem('wreckImages', JSON.stringify(savedImages));
+          localStorage.setItem('wreckNoteVisibility', JSON.stringify(savedVisibility));
+
+          setWrecks(updatedWrecks);
+        }
+      } catch (err) {
+        console.error('Import failed:', err);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
   };
 
   const MapView = () => {
@@ -1448,6 +1521,15 @@ const ShipwreckExplorer = () => {
               <span className="text-sm">{t.export}</span>
             </button>
 
+            <label
+              className={`px-3 py-1 rounded-lg flex items-center space-x-2 cursor-pointer ${currentTheme.buttonSecondary}`}
+              title={t.import}
+            >
+              <UploadIcon className="w-4 h-4" />
+              <span className="text-sm">{t.import}</span>
+              <input type="file" accept=".json" onChange={importData} className="hidden" />
+            </label>
+
             {currentUser ? (
               <button
                 onClick={handleLogout}
@@ -1587,6 +1669,16 @@ const ShipwreckExplorer = () => {
               >
                 <Download className="w-4 h-4" />
               </button>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <span className={`text-sm ${currentTheme.textSecondary}`}>{t.import}</span>
+              <label
+                className={`px-3 py-1 rounded-lg flex items-center space-x-2 cursor-pointer ${currentTheme.buttonSecondary}`}
+              >
+                <UploadIcon className="w-4 h-4" />
+                <input type="file" accept=".json" onChange={importData} className="hidden" />
+              </label>
             </div>
 
             <div className="flex items-center justify-between">
