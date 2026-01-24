@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu } from 'lucide-react';
+import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, LogIn, LogOut, Eye, Users, Lock } from 'lucide-react';
 import initialWrecksData from './data/wrecks.json';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
+import usersData from './data/users.json';
 
 const ShipwreckExplorer = () => {
   const [currentView, setCurrentView] = useState(() => localStorage.getItem('currentView') || 'map');
@@ -78,6 +79,17 @@ const ShipwreckExplorer = () => {
       thisHelp: 'This help',
       closeOverlay: 'Close overlay',
       language: 'Language',
+      export: 'Export',
+      login: 'Login',
+      logout: 'Logout',
+      username: 'Username',
+      password: 'Password',
+      loginError: 'Invalid username or password',
+      noteVisibility: 'Note visibility',
+      public: 'Public',
+      group: 'Group',
+      private: 'Private',
+      loggedInAs: 'Logged in as',
     },
     sv: {
       title: 'Svenska Vrakutforskaren',
@@ -131,6 +143,17 @@ const ShipwreckExplorer = () => {
       thisHelp: 'Denna hjälp',
       closeOverlay: 'Stäng overlay',
       language: 'Språk',
+      export: 'Exportera',
+      login: 'Logga in',
+      logout: 'Logga ut',
+      username: 'Användarnamn',
+      password: 'Lösenord',
+      loginError: 'Ogiltigt användarnamn eller lösenord',
+      noteVisibility: 'Synlighet',
+      public: 'Offentlig',
+      group: 'Grupp',
+      private: 'Privat',
+      loggedInAs: 'Inloggad som',
     }
   };
 
@@ -172,8 +195,24 @@ const ShipwreckExplorer = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentUser, setCurrentUser] = useState(() => {
+    const saved = localStorage.getItem('currentUser');
+    return saved ? JSON.parse(saved) : null;
+  });
+  const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [loginError, setLoginError] = useState('');
+  const [loginForm, setLoginForm] = useState({ username: '', password: '' });
   const searchInputRef = React.useRef(null);
   const mapInstanceRef = React.useRef(null);
+
+  // Persist user session
+  useEffect(() => {
+    if (currentUser) {
+      localStorage.setItem('currentUser', JSON.stringify(currentUser));
+    } else {
+      localStorage.removeItem('currentUser');
+    }
+  }, [currentUser]);
 
   // Load Leaflet assets
   useEffect(() => {
@@ -291,10 +330,12 @@ const ShipwreckExplorer = () => {
     const savedNotes = JSON.parse(localStorage.getItem('wreckNotes') || '{}');
     const savedEdits = JSON.parse(localStorage.getItem('wreckEdits') || '{}');
     const savedImages = JSON.parse(localStorage.getItem('wreckImages') || '{}');
+    const savedVisibility = JSON.parse(localStorage.getItem('wreckNoteVisibility') || '{}');
     return initialWrecksData.map(wreck => ({
       ...wreck,
       starred: starredIds.includes(wreck.id),
       userNote: savedNotes[wreck.id] || wreck.userNote || '',
+      noteVisibility: savedVisibility[wreck.id] || 'private',
       images: savedImages[wreck.id] || wreck.images || [],
       ...savedEdits[wreck.id]
     }));
@@ -567,6 +608,80 @@ const ShipwreckExplorer = () => {
     } else {
       return `${(meters / 1000).toFixed(1)}km`;
     }
+  };
+
+  const handleLogin = () => {
+    const user = usersData.find(
+      u => u.username === loginForm.username && u.password === loginForm.password
+    );
+    if (user) {
+      setCurrentUser({
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        groupId: user.groupId,
+      });
+      setLoginModalOpen(false);
+      setLoginError('');
+      setLoginForm({ username: '', password: '' });
+    } else {
+      setLoginError(t.loginError);
+    }
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+  };
+
+  const updateNoteVisibility = (wreckId, visibility) => {
+    const updatedWrecks = wrecks.map(wreck =>
+      wreck.id === wreckId ? { ...wreck, noteVisibility: visibility } : wreck
+    );
+    setWrecks(updatedWrecks);
+    if (selectedWreck && selectedWreck.id === wreckId) {
+      setSelectedWreck({ ...selectedWreck, noteVisibility: visibility });
+    }
+    // Persist visibility to localStorage
+    const savedVisibility = JSON.parse(localStorage.getItem('wreckNoteVisibility') || '{}');
+    savedVisibility[wreckId] = visibility;
+    localStorage.setItem('wreckNoteVisibility', JSON.stringify(savedVisibility));
+  };
+
+  const exportData = () => {
+    const exportObj = {
+      exportDate: new Date().toISOString(),
+      exportedBy: currentUser ? {
+        userId: currentUser.id,
+        username: currentUser.username,
+        groupId: currentUser.groupId,
+      } : null,
+      settings: {
+        theme,
+        language,
+        filter,
+        currentView,
+        mapLayer,
+        gpsEnabled: trackingLocation,
+        mapState: JSON.parse(localStorage.getItem('mapState') || 'null'),
+      },
+      wrecks: wrecks.map(wreck => ({
+        ...wreck,
+        starred: wreck.starred || false,
+        userNote: wreck.userNote || '',
+        noteVisibility: wreck.noteVisibility || 'private',
+        images: wreck.images || [],
+      })),
+    };
+
+    const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `shipwrecks-export-${new Date().toISOString().split('T')[0]}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const MapView = () => {
@@ -1184,6 +1299,34 @@ const ShipwreckExplorer = () => {
                 {selectedWreck.userNote || t.noNotes}
               </div>
             )}
+
+            {/* Note visibility selector */}
+            <div className="flex items-center justify-between mt-2">
+              <span className={`text-xs ${currentTheme.textSecondary}`}>{t.noteVisibility}</span>
+              <div className="flex space-x-1">
+                <button
+                  onClick={() => updateNoteVisibility(selectedWreck.id, 'public')}
+                  className={`p-1.5 rounded ${selectedWreck.noteVisibility === 'public' ? currentTheme.button : currentTheme.buttonSecondary}`}
+                  title={t.public}
+                >
+                  <Eye className="w-3 h-3" />
+                </button>
+                <button
+                  onClick={() => updateNoteVisibility(selectedWreck.id, 'group')}
+                  className={`p-1.5 rounded ${selectedWreck.noteVisibility === 'group' ? currentTheme.button : currentTheme.buttonSecondary}`}
+                  title={t.group}
+                >
+                  <Users className="w-3 h-3" />
+                </button>
+                <button
+                  onClick={() => updateNoteVisibility(selectedWreck.id, 'private')}
+                  className={`p-1.5 rounded ${selectedWreck.noteVisibility === 'private' ? currentTheme.button : currentTheme.buttonSecondary}`}
+                  title={t.private}
+                >
+                  <Lock className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
           </div>
 
           <div>
@@ -1295,6 +1438,34 @@ const ShipwreckExplorer = () => {
               <option value="en">English</option>
               <option value="sv">Svenska</option>
             </select>
+
+            <button
+              onClick={exportData}
+              className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
+              title={t.export}
+            >
+              <Download className="w-4 h-4" />
+              <span className="text-sm">{t.export}</span>
+            </button>
+
+            {currentUser ? (
+              <button
+                onClick={handleLogout}
+                className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
+                title={`${t.loggedInAs} ${currentUser.displayName}`}
+              >
+                <LogOut className="w-4 h-4" />
+                <span className="text-sm">{currentUser.displayName}</span>
+              </button>
+            ) : (
+              <button
+                onClick={() => setLoginModalOpen(true)}
+                className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
+              >
+                <LogIn className="w-4 h-4" />
+                <span className="text-sm">{t.login}</span>
+              </button>
+            )}
 
             <div className="flex border rounded-lg overflow-hidden">
               <button
@@ -1409,6 +1580,38 @@ const ShipwreckExplorer = () => {
             </div>
 
             <div className="flex items-center justify-between">
+              <span className={`text-sm ${currentTheme.textSecondary}`}>{t.export}</span>
+              <button
+                onClick={exportData}
+                className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
+              >
+                <Download className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <span className={`text-sm ${currentTheme.textSecondary}`}>
+                {currentUser ? t.loggedInAs : t.login}
+              </span>
+              {currentUser ? (
+                <button
+                  onClick={handleLogout}
+                  className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span className="text-sm">{currentUser.displayName}</span>
+                </button>
+              ) : (
+                <button
+                  onClick={() => setLoginModalOpen(true)}
+                  className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
+                >
+                  <LogIn className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between">
               <span className={`text-sm ${currentTheme.textSecondary}`}>{t.view}</span>
               <div className="flex border rounded-lg overflow-hidden">
                 <button
@@ -1514,6 +1717,50 @@ const ShipwreckExplorer = () => {
                   <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">Esc</kbd> {t.closeOverlay}</span>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {loginModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setLoginModalOpen(false)}>
+          <div className={`${currentTheme.cardBg} ${currentTheme.text} rounded-lg shadow-xl p-6 w-80 mx-4`} onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold">{t.login}</h2>
+              <button onClick={() => setLoginModalOpen(false)} className={`p-1 rounded ${currentTheme.buttonSecondary}`}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className={`block text-sm ${currentTheme.textSecondary} mb-1`}>{t.username}</label>
+                <input
+                  type="text"
+                  value={loginForm.username}
+                  onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
+                  className={`w-full p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
+                  autoFocus
+                />
+              </div>
+              <div>
+                <label className={`block text-sm ${currentTheme.textSecondary} mb-1`}>{t.password}</label>
+                <input
+                  type="password"
+                  value={loginForm.password}
+                  onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                  onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
+                  className={`w-full p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
+                />
+              </div>
+              {loginError && (
+                <p className="text-red-500 text-sm">{loginError}</p>
+              )}
+              <button
+                onClick={handleLogin}
+                className={`w-full py-2 rounded-lg ${currentTheme.button}`}
+              >
+                {t.login}
+              </button>
             </div>
           </div>
         </div>

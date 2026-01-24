@@ -1,0 +1,23 @@
+[
+  {
+    "id": "user-001",
+    "username": "diver1",
+    "password": "demo123",
+    "displayName": "Anna Lindqvist",
+    "groupId": "group-sweden-divers"
+  },
+  {
+    "id": "user-002",
+    "username": "diver2",
+    "password": "demo123",
+    "displayName": "Erik Johansson",
+    "groupId": "group-sweden-divers"
+  },
+  {
+    "id": "user-003",
+    "username": "solo",
+    "password": "demo123",
+    "displayName": "Maria Svensson",
+    "groupId": "group-solo"
+  }
+]
