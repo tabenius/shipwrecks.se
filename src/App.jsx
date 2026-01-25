@@ -47,6 +47,9 @@ const ShipwreckExplorer = () => {
       wreckDetails: 'Wreck Details',
       name: 'Name',
       yearSunk: 'Year Sunk',
+      yearRange: 'Year Range',
+      depth: 'Depth',
+      depthMeters: 'm',
       coordinates: 'Coordinates',
       copy: 'Copy',
       copied: 'Copied!',
@@ -112,6 +115,9 @@ const ShipwreckExplorer = () => {
       wreckDetails: 'Vrakdetaljer',
       name: 'Namn',
       yearSunk: 'År sjunket',
+      yearRange: 'Årsintervall',
+      depth: 'Djup',
+      depthMeters: 'm',
       coordinates: 'Koordinater',
       copy: 'Kopiera',
       copied: 'Kopierat!',
@@ -333,14 +339,68 @@ const ShipwreckExplorer = () => {
     const savedEdits = JSON.parse(localStorage.getItem('wreckEdits') || '{}');
     const savedImages = JSON.parse(localStorage.getItem('wreckImages') || '{}');
     const savedVisibility = JSON.parse(localStorage.getItem('wreckNoteVisibility') || '{}');
-    return initialWrecksData.map(wreck => ({
-      ...wreck,
-      starred: starredIds.includes(wreck.id),
-      userNote: savedNotes[wreck.id] || wreck.userNote || '',
-      noteVisibility: savedVisibility[wreck.id] || 'private',
-      images: savedImages[wreck.id] || wreck.images || [],
-      ...savedEdits[wreck.id]
-    }));
+
+    // Helper to parse year range from misc text
+    const extractYearRange = (text) => {
+      if (!text) return { yearStart: null, yearEnd: null };
+      const taletMatch = text.match(/(\d{2})00-talet/i);
+      if (taletMatch) {
+        const century = parseInt(taletMatch[1]) * 100;
+        return { yearStart: century, yearEnd: century + 99 };
+      }
+      const rangeMatch = text.match(/(\d{4})\s*[-–]\s*(\d{4})/);
+      if (rangeMatch) return { yearStart: parseInt(rangeMatch[1]), yearEnd: parseInt(rangeMatch[2]) };
+      const fullDateMatch = text.match(/(\d{4})[-/]\d{1,2}[-/]\d{1,2}/) || text.match(/\d{1,2}[-/]\d{1,2}[-/](\d{4})/);
+      if (fullDateMatch) return { yearStart: parseInt(fullDateMatch[1]), yearEnd: parseInt(fullDateMatch[1]) };
+      const yearMatch = text.match(/\b(1[0-9]{3}|20[0-9]{2})\b/);
+      if (yearMatch) return { yearStart: parseInt(yearMatch[1]), yearEnd: parseInt(yearMatch[1]) };
+      return { yearStart: null, yearEnd: null };
+    };
+
+    // Helper to parse depth from misc text
+    const extractDepth = (text) => {
+      if (!text) return null;
+      const depthMatch = text.match(/depth\s*=\s*(\d+(?:\.\d+)?)\s*m?/i);
+      if (depthMatch) return parseFloat(depthMatch[1]);
+      return null;
+    };
+
+    return initialWrecksData.map(wreck => {
+      // Handle old format (year) vs new format (yearStart/yearEnd)
+      let yearStart = wreck.yearStart;
+      let yearEnd = wreck.yearEnd;
+      let depth = wreck.depth;
+
+      // If using old format, convert
+      if (wreck.year !== undefined && yearStart === undefined) {
+        yearStart = wreck.year;
+        yearEnd = wreck.year;
+      }
+
+      // Try to extract from miscellaneous if not set
+      if (!yearStart && !yearEnd && wreck.miscellaneous) {
+        const extracted = extractYearRange(wreck.miscellaneous);
+        yearStart = extracted.yearStart;
+        yearEnd = extracted.yearEnd;
+      }
+
+      // Try to extract depth from miscellaneous if not set
+      if (!depth && wreck.miscellaneous) {
+        depth = extractDepth(wreck.miscellaneous);
+      }
+
+      return {
+        ...wreck,
+        yearStart,
+        yearEnd,
+        depth: depth || null,
+        starred: starredIds.includes(wreck.id),
+        userNote: savedNotes[wreck.id] || wreck.userNote || '',
+        noteVisibility: savedVisibility[wreck.id] || 'private',
+        images: savedImages[wreck.id] || wreck.images || [],
+        ...savedEdits[wreck.id]
+      };
+    });
   });
 
   // Map layers from JSON
@@ -461,11 +521,69 @@ const ShipwreckExplorer = () => {
     }
   };
 
-  const formatYear = (year) => {
-    if (year === null || year === undefined || year === '') {
+  const formatYear = (yearStart, yearEnd) => {
+    if ((yearStart === null || yearStart === undefined || yearStart === '') &&
+        (yearEnd === null || yearEnd === undefined || yearEnd === '')) {
       return t.unknown;
     }
-    return year;
+    if (yearStart === yearEnd || !yearEnd) {
+      return yearStart || t.unknown;
+    }
+    return `${yearStart}–${yearEnd}`;
+  };
+
+  const formatDepth = (depth) => {
+    if (depth === null || depth === undefined || depth === '') {
+      return t.unknown;
+    }
+    return `${depth}${t.depthMeters}`;
+  };
+
+  // Parse depth from misc field - handles "depth = 25m", "depth = 25", "25m", "25"
+  const parseDepth = (text) => {
+    if (!text) return null;
+    // Try "depth = Xm" or "depth = X" format
+    const depthMatch = text.match(/depth\s*=\s*(\d+(?:\.\d+)?)\s*m?/i);
+    if (depthMatch) return parseFloat(depthMatch[1]);
+    // Try just number with optional m
+    const numMatch = text.match(/^(\d+(?:\.\d+)?)\s*m?$/);
+    if (numMatch) return parseFloat(numMatch[1]);
+    return null;
+  };
+
+  // Parse year range from misc field
+  const parseYearRange = (text) => {
+    if (!text) return { yearStart: null, yearEnd: null };
+
+    // Try "1800-talet" format (Swedish century notation)
+    const taletMatch = text.match(/(\d{2})00-talet/i);
+    if (taletMatch) {
+      const century = parseInt(taletMatch[1]) * 100;
+      return { yearStart: century, yearEnd: century + 99 };
+    }
+
+    // Try date range "1800-1899" or "1800 - 1899"
+    const rangeMatch = text.match(/(\d{4})\s*[-–]\s*(\d{4})/);
+    if (rangeMatch) {
+      return { yearStart: parseInt(rangeMatch[1]), yearEnd: parseInt(rangeMatch[2]) };
+    }
+
+    // Try full date formats like "1943-05-15" or "15/05/1943"
+    const fullDateMatch = text.match(/(\d{4})[-/]\d{1,2}[-/]\d{1,2}/) ||
+                          text.match(/\d{1,2}[-/]\d{1,2}[-/](\d{4})/);
+    if (fullDateMatch) {
+      const year = parseInt(fullDateMatch[1]);
+      return { yearStart: year, yearEnd: year };
+    }
+
+    // Try just a year "1943"
+    const yearMatch = text.match(/\b(1[0-9]{3}|20[0-9]{2})\b/);
+    if (yearMatch) {
+      const year = parseInt(yearMatch[1]);
+      return { yearStart: year, yearEnd: year };
+    }
+
+    return { yearStart: null, yearEnd: null };
   };
 
   const toggleStarred = (wreckId) => {
@@ -668,6 +786,9 @@ const ShipwreckExplorer = () => {
       },
       wrecks: wrecks.map(wreck => ({
         ...wreck,
+        yearStart: wreck.yearStart || null,
+        yearEnd: wreck.yearEnd || null,
+        depth: wreck.depth || null,
         starred: wreck.starred || false,
         userNote: wreck.userNote || '',
         noteVisibility: wreck.noteVisibility || 'private',
@@ -725,7 +846,7 @@ const ShipwreckExplorer = () => {
 
               // Save field edits
               const edits = {};
-              ['name', 'year', 'latitude', 'longitude', 'description', 'miscellaneous'].forEach(field => {
+              ['name', 'yearStart', 'yearEnd', 'depth', 'latitude', 'longitude', 'description', 'miscellaneous'].forEach(field => {
                 if (importedWreck[field] !== undefined && importedWreck[field] !== baseWreck[field]) {
                   edits[field] = importedWreck[field];
                 }
@@ -833,10 +954,12 @@ const ShipwreckExplorer = () => {
             icon: shipwreckIcon
           }).addTo(mapInstanceRef.current);
           
+          const yearDisplay = formatYear(wreck.yearStart, wreck.yearEnd);
+          const depthDisplay = wreck.depth ? `${wreck.depth}m` : '';
           marker.bindPopup(`
             <div style="min-width: 220px;">
               <h3 style="margin: 0 0 8px 0; font-weight: bold;">${wreck.name}</h3>
-              <p style="margin: 0 0 4px 0; font-size: 13px; color: #666;">Year: ${wreck.year ?? t.unknown}</p>
+              <p style="margin: 0 0 4px 0; font-size: 13px; color: #666;">${t.yearSunk}: ${yearDisplay}${depthDisplay ? ` • ${t.depth}: ${depthDisplay}` : ''}</p>
               <p style="margin: 0; font-size: 12px; color: #888;">${wreck.description || ''}</p>
             </div>
           `);
@@ -844,7 +967,7 @@ const ShipwreckExplorer = () => {
           const distanceText = userLocation
             ? ` - ${formatDistance(calculateDistance(userLocation.latitude, userLocation.longitude, wreck.latitude, wreck.longitude))}`
             : '';
-          marker.bindTooltip(`${wreck.name} (${wreck.year ?? t.unknown})${distanceText}`, {
+          marker.bindTooltip(`${wreck.name} (${yearDisplay})${depthDisplay ? ` ${depthDisplay}` : ''}${distanceText}`, {
             direction: 'top',
             offset: [0, -5]
           });
@@ -1057,7 +1180,10 @@ const ShipwreckExplorer = () => {
             <div className="flex justify-between items-start">
               <div className="flex-1">
                 <h3 className={`font-bold ${currentTheme.text} text-lg`}>{wreck.name}</h3>
-                <p className={`${currentTheme.textSecondary} text-sm mt-1`}>Year: {wreck.year ?? t.unknown}</p>
+                <p className={`${currentTheme.textSecondary} text-sm mt-1`}>
+                  {t.yearSunk}: {formatYear(wreck.yearStart, wreck.yearEnd)}
+                  {wreck.depth && ` • ${t.depth}: ${formatDepth(wreck.depth)}`}
+                </p>
                 <p className={`${currentTheme.textSecondary} text-sm mt-2`}>{wreck.description}</p>
               </div>
               <div className="flex items-center space-x-2 ml-4">
@@ -1135,36 +1261,129 @@ const ShipwreckExplorer = () => {
             )}
           </div>
 
-          {/* Year field */}
+          {/* Year range field */}
           <div>
             <div className="flex justify-between items-center mb-1">
-              <span className={`${currentTheme.textSecondary} text-xs`}>{t.yearSunk}</span>
-              {editingField !== 'year' && (
+              <span className={`${currentTheme.textSecondary} text-xs`}>{t.yearRange}</span>
+              {editingField !== 'yearRange' && (
                 <button
-                  onClick={() => startEditing('year', selectedWreck.year)}
+                  onClick={() => {
+                    setEditingField('yearRange');
+                    setEditValues({
+                      ...editValues,
+                      yearStart: selectedWreck.yearStart || '',
+                      yearEnd: selectedWreck.yearEnd || ''
+                    });
+                  }}
                   className={`p-1 rounded ${currentTheme.buttonSecondary}`}
-                  title="Edit year"
+                  title="Edit year range"
                 >
                   <Edit2 className="w-3 h-3" />
                 </button>
               )}
             </div>
-            {editingField === 'year' ? (
+            {editingField === 'yearRange' ? (
               <div className="space-y-2">
-                <input
-                  type="number"
-                  value={editValues.year || ''}
-                  onChange={(e) => setEditValues({ ...editValues, year: e.target.value })}
-                  placeholder="Enter year or leave empty for unknown"
-                  className={`w-full p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
-                />
                 <div className="flex space-x-2">
-                  <button onClick={() => saveField('year')} className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}>{t.save}</button>
+                  <input
+                    type="number"
+                    value={editValues.yearStart || ''}
+                    onChange={(e) => setEditValues({ ...editValues, yearStart: e.target.value })}
+                    placeholder="Start"
+                    className={`flex-1 p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
+                  />
+                  <span className={`${currentTheme.text} self-center`}>–</span>
+                  <input
+                    type="number"
+                    value={editValues.yearEnd || ''}
+                    onChange={(e) => setEditValues({ ...editValues, yearEnd: e.target.value })}
+                    placeholder="End"
+                    className={`flex-1 p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
+                  />
+                </div>
+                <div className="flex space-x-2">
+                  <button
+                    onClick={() => {
+                      if (selectedWreck) {
+                        const yearStart = editValues.yearStart ? parseInt(editValues.yearStart) : null;
+                        const yearEnd = editValues.yearEnd ? parseInt(editValues.yearEnd) : yearStart;
+                        const updatedWrecks = wrecks.map(wreck =>
+                          wreck.id === selectedWreck.id ? { ...wreck, yearStart, yearEnd } : wreck
+                        );
+                        setWrecks(updatedWrecks);
+                        setSelectedWreck({ ...selectedWreck, yearStart, yearEnd });
+                        setEditingField(null);
+                        const savedEdits = JSON.parse(localStorage.getItem('wreckEdits') || '{}');
+                        if (!savedEdits[selectedWreck.id]) savedEdits[selectedWreck.id] = {};
+                        savedEdits[selectedWreck.id].yearStart = yearStart;
+                        savedEdits[selectedWreck.id].yearEnd = yearEnd;
+                        localStorage.setItem('wreckEdits', JSON.stringify(savedEdits));
+                      }
+                    }}
+                    className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
+                  >
+                    {t.save}
+                  </button>
                   <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>{t.cancel}</button>
                 </div>
               </div>
             ) : (
-              <p className={`${currentTheme.text}`}>{formatYear(selectedWreck.year)}</p>
+              <p className={`${currentTheme.text}`}>{formatYear(selectedWreck.yearStart, selectedWreck.yearEnd)}</p>
+            )}
+          </div>
+
+          {/* Depth field */}
+          <div>
+            <div className="flex justify-between items-center mb-1">
+              <span className={`${currentTheme.textSecondary} text-xs`}>{t.depth}</span>
+              {editingField !== 'depth' && (
+                <button
+                  onClick={() => startEditing('depth', selectedWreck.depth)}
+                  className={`p-1 rounded ${currentTheme.buttonSecondary}`}
+                  title="Edit depth"
+                >
+                  <Edit2 className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+            {editingField === 'depth' ? (
+              <div className="space-y-2">
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="number"
+                    value={editValues.depth || ''}
+                    onChange={(e) => setEditValues({ ...editValues, depth: e.target.value })}
+                    placeholder="Depth in meters"
+                    className={`flex-1 p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
+                  />
+                  <span className={`${currentTheme.textSecondary}`}>{t.depthMeters}</span>
+                </div>
+                <div className="flex space-x-2">
+                  <button
+                    onClick={() => {
+                      if (selectedWreck) {
+                        const depth = editValues.depth ? parseFloat(editValues.depth) : null;
+                        const updatedWrecks = wrecks.map(wreck =>
+                          wreck.id === selectedWreck.id ? { ...wreck, depth } : wreck
+                        );
+                        setWrecks(updatedWrecks);
+                        setSelectedWreck({ ...selectedWreck, depth });
+                        setEditingField(null);
+                        const savedEdits = JSON.parse(localStorage.getItem('wreckEdits') || '{}');
+                        if (!savedEdits[selectedWreck.id]) savedEdits[selectedWreck.id] = {};
+                        savedEdits[selectedWreck.id].depth = depth;
+                        localStorage.setItem('wreckEdits', JSON.stringify(savedEdits));
+                      }
+                    }}
+                    className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
+                  >
+                    {t.save}
+                  </button>
+                  <button onClick={cancelEditing} className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}>{t.cancel}</button>
+                </div>
+              </div>
+            ) : (
+              <p className={`${currentTheme.text}`}>{formatDepth(selectedWreck.depth)}</p>
             )}
           </div>
 
