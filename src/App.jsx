@@ -84,6 +84,13 @@ const ShipwreckExplorer = () => {
       language: 'Language',
       export: 'Export',
       import: 'Import',
+      importCsv: 'Import CSV',
+      csvImportMode: 'Import Mode',
+      replaceAll: 'Replace all wrecks',
+      appendToDb: 'Append to existing',
+      selectCsvFile: 'Select CSV file',
+      csvImportSuccess: 'Successfully imported',
+      csvImportError: 'Error importing CSV',
       login: 'Login',
       logout: 'Logout',
       username: 'Username',
@@ -152,6 +159,13 @@ const ShipwreckExplorer = () => {
       language: 'Språk',
       export: 'Exportera',
       import: 'Importera',
+      importCsv: 'Importera CSV',
+      csvImportMode: 'Importläge',
+      replaceAll: 'Ersätt alla vrak',
+      appendToDb: 'Lägg till befintliga',
+      selectCsvFile: 'Välj CSV-fil',
+      csvImportSuccess: 'Importerade',
+      csvImportError: 'Fel vid CSV-import',
       login: 'Logga in',
       logout: 'Logga ut',
       username: 'Användarnamn',
@@ -209,6 +223,8 @@ const ShipwreckExplorer = () => {
   });
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [csvImportModalOpen, setCsvImportModalOpen] = useState(false);
+  const [csvImportMode, setCsvImportMode] = useState('append');
   const [loginForm, setLoginForm] = useState({ username: '', password: '' });
   const searchInputRef = React.useRef(null);
   const mapInstanceRef = React.useRef(null);
@@ -872,6 +888,164 @@ const ShipwreckExplorer = () => {
         }
       } catch (err) {
         console.error('Import failed:', err);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const importCsv = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const text = event.target.result;
+        const lines = text.split('\n').filter(line => line.trim());
+        if (lines.length < 2) return;
+
+        // Parse header
+        const header = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/"/g, ''));
+
+        // Find column indices
+        const cols = {
+          name: header.findIndex(h => h === 'name' || h === 'namn'),
+          latitude: header.findIndex(h => h === 'latitude' || h === 'lat'),
+          longitude: header.findIndex(h => h === 'longitude' || h === 'lon' || h === 'lng'),
+          year: header.findIndex(h => h === 'year' || h === 'år'),
+          depth: header.findIndex(h => h === 'depth' || h === 'djup'),
+          description: header.findIndex(h => h === 'description' || h === 'beskrivning'),
+          miscellaneous: header.findIndex(h => h === 'miscellaneous' || h === 'misc' || h === 'övrigt'),
+        };
+
+        // Parse CSV value (handle quoted values)
+        const parseValue = (val) => {
+          if (!val) return '';
+          val = val.trim();
+          if (val.startsWith('"') && val.endsWith('"')) {
+            val = val.slice(1, -1).replace(/""/g, '"');
+          }
+          return val;
+        };
+
+        // Parse depth from value
+        const parseDepthValue = (val) => {
+          if (!val) return null;
+          // Handle "depth = 25m", "depth = 25", "25m", "25"
+          const depthMatch = val.match(/(?:depth\s*=\s*)?(\d+(?:\.\d+)?)\s*m?/i);
+          return depthMatch ? parseFloat(depthMatch[1]) : null;
+        };
+
+        // Parse year range from value
+        const parseYearValue = (val) => {
+          if (!val) return { yearStart: null, yearEnd: null };
+
+          // "1800-talet" format
+          const taletMatch = val.match(/(\d{2})00-talet/i);
+          if (taletMatch) {
+            const century = parseInt(taletMatch[1]) * 100;
+            return { yearStart: century, yearEnd: century + 99 };
+          }
+
+          // Range "1800-1899"
+          const rangeMatch = val.match(/(\d{4})\s*[-–]\s*(\d{4})/);
+          if (rangeMatch) {
+            return { yearStart: parseInt(rangeMatch[1]), yearEnd: parseInt(rangeMatch[2]) };
+          }
+
+          // Single year
+          const yearMatch = val.match(/\b(\d{4})\b/);
+          if (yearMatch) {
+            const year = parseInt(yearMatch[1]);
+            return { yearStart: year, yearEnd: year };
+          }
+
+          return { yearStart: null, yearEnd: null };
+        };
+
+        // Parse data rows
+        const newWrecks = [];
+        const maxId = csvImportMode === 'append'
+          ? Math.max(0, ...wrecks.map(w => w.id))
+          : 0;
+
+        for (let i = 1; i < lines.length; i++) {
+          // Simple CSV parsing (handles basic quoted values)
+          const values = [];
+          let current = '';
+          let inQuotes = false;
+          for (const char of lines[i]) {
+            if (char === '"') {
+              inQuotes = !inQuotes;
+            } else if (char === ',' && !inQuotes) {
+              values.push(current);
+              current = '';
+            } else {
+              current += char;
+            }
+          }
+          values.push(current);
+
+          const name = cols.name >= 0 ? parseValue(values[cols.name]) : '';
+          const lat = cols.latitude >= 0 ? parseFloat(parseValue(values[cols.latitude])) : 0;
+          const lon = cols.longitude >= 0 ? parseFloat(parseValue(values[cols.longitude])) : 0;
+          const misc = cols.miscellaneous >= 0 ? parseValue(values[cols.miscellaneous]) : '';
+          const desc = cols.description >= 0 ? parseValue(values[cols.description]) : '';
+
+          // Parse depth - from depth column or from misc
+          let depth = null;
+          if (cols.depth >= 0) {
+            depth = parseDepthValue(parseValue(values[cols.depth]));
+          }
+          if (!depth && misc) {
+            depth = parseDepthValue(misc);
+          }
+
+          // Parse year - from year column or from misc
+          let yearRange = { yearStart: null, yearEnd: null };
+          if (cols.year >= 0) {
+            yearRange = parseYearValue(parseValue(values[cols.year]));
+          }
+          if (!yearRange.yearStart && misc) {
+            yearRange = parseYearValue(misc);
+          }
+
+          if (name || lat || lon) {
+            newWrecks.push({
+              id: maxId + i,
+              name: name || t.unknown,
+              latitude: lat || 0,
+              longitude: lon || 0,
+              yearStart: yearRange.yearStart,
+              yearEnd: yearRange.yearEnd,
+              depth,
+              description: desc,
+              miscellaneous: misc,
+              userNote: '',
+              noteVisibility: 'private',
+              starred: false,
+              images: [],
+            });
+          }
+        }
+
+        if (newWrecks.length > 0) {
+          if (csvImportMode === 'replace') {
+            setWrecks(newWrecks);
+            // Clear localStorage for wrecks
+            localStorage.removeItem('starredWrecks');
+            localStorage.removeItem('wreckNotes');
+            localStorage.removeItem('wreckEdits');
+            localStorage.removeItem('wreckImages');
+            localStorage.removeItem('wreckNoteVisibility');
+          } else {
+            setWrecks([...wrecks, ...newWrecks]);
+          }
+          setCsvImportModalOpen(false);
+        }
+      } catch (err) {
+        console.error('CSV import failed:', err);
       }
     };
     reader.readAsText(file);
@@ -1749,6 +1923,15 @@ const ShipwreckExplorer = () => {
               <input type="file" accept=".json" onChange={importData} className="hidden" />
             </label>
 
+            <button
+              onClick={() => setCsvImportModalOpen(true)}
+              className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
+              title={t.importCsv}
+            >
+              <UploadIcon className="w-4 h-4" />
+              <span className="text-sm">{t.importCsv}</span>
+            </button>
+
             {currentUser ? (
               <button
                 onClick={handleLogout}
@@ -1898,6 +2081,16 @@ const ShipwreckExplorer = () => {
                 <UploadIcon className="w-4 h-4" />
                 <input type="file" accept=".json" onChange={importData} className="hidden" />
               </label>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <span className={`text-sm ${currentTheme.textSecondary}`}>{t.importCsv}</span>
+              <button
+                onClick={() => setCsvImportModalOpen(true)}
+                className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
+              >
+                <UploadIcon className="w-4 h-4" />
+              </button>
             </div>
 
             <div className="flex items-center justify-between">
@@ -2072,6 +2265,55 @@ const ShipwreckExplorer = () => {
               >
                 {t.login}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {csvImportModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setCsvImportModalOpen(false)}>
+          <div className={`${currentTheme.cardBg} ${currentTheme.text} rounded-lg shadow-xl p-6 w-80 mx-4`} onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold">{t.importCsv}</h2>
+              <button onClick={() => setCsvImportModalOpen(false)} className={`p-1 rounded ${currentTheme.buttonSecondary}`}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className={`block text-sm ${currentTheme.textSecondary} mb-2`}>{t.csvImportMode}</label>
+                <div className="space-y-2">
+                  <label className="flex items-center space-x-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="csvMode"
+                      value="append"
+                      checked={csvImportMode === 'append'}
+                      onChange={(e) => setCsvImportMode(e.target.value)}
+                      className="text-sky-600"
+                    />
+                    <span className="text-sm">{t.appendToDb}</span>
+                  </label>
+                  <label className="flex items-center space-x-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="csvMode"
+                      value="replace"
+                      checked={csvImportMode === 'replace'}
+                      onChange={(e) => setCsvImportMode(e.target.value)}
+                      className="text-sky-600"
+                    />
+                    <span className="text-sm">{t.replaceAll}</span>
+                  </label>
+                </div>
+              </div>
+              <label
+                className={`w-full py-2 rounded-lg flex items-center justify-center space-x-2 cursor-pointer ${currentTheme.button}`}
+              >
+                <UploadIcon className="w-4 h-4" />
+                <span>{t.selectCsvFile}</span>
+                <input type="file" accept=".csv" onChange={importCsv} className="hidden" />
+              </label>
             </div>
           </div>
         </div>
