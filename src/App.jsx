@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, Upload as UploadIcon, LogIn, LogOut, Eye, Users, Lock } from 'lucide-react';
+import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, Upload as UploadIcon, LogIn, LogOut, Eye, Users, Lock, Trash2 } from 'lucide-react';
 import initialWrecksData from './data/wrecks.json';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
@@ -91,6 +91,8 @@ const ShipwreckExplorer = () => {
       selectCsvFile: 'Select CSV file',
       csvImportSuccess: 'Successfully imported',
       csvImportError: 'Error importing CSV',
+      resetAll: 'Reset All',
+      resetConfirm: 'Erase all data and reset to defaults?',
       login: 'Login',
       logout: 'Logout',
       username: 'Username',
@@ -166,6 +168,8 @@ const ShipwreckExplorer = () => {
       selectCsvFile: 'Välj CSV-fil',
       csvImportSuccess: 'Importerade',
       csvImportError: 'Fel vid CSV-import',
+      resetAll: 'Återställ',
+      resetConfirm: 'Radera all data och återställ till standard?',
       login: 'Logga in',
       logout: 'Logga ut',
       username: 'Användarnamn',
@@ -821,6 +825,13 @@ const ShipwreckExplorer = () => {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  };
+
+  const resetAll = () => {
+    if (window.confirm(t.resetConfirm)) {
+      localStorage.clear();
+      window.location.reload();
+    }
   };
 
   const importData = (e) => {
@@ -1932,6 +1943,15 @@ const ShipwreckExplorer = () => {
               <span className="text-sm">{t.importCsv}</span>
             </button>
 
+            <button
+              onClick={resetAll}
+              className={`px-3 py-1 rounded-lg flex items-center space-x-2 text-red-600 hover:bg-red-100 dark:hover:bg-red-900`}
+              title={t.resetAll}
+            >
+              <Trash2 className="w-4 h-4" />
+              <span className="text-sm">{t.resetAll}</span>
+            </button>
+
             {currentUser ? (
               <button
                 onClick={handleLogout}
@@ -2090,6 +2110,16 @@ const ShipwreckExplorer = () => {
                 className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
               >
                 <UploadIcon className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <span className={`text-sm text-red-600`}>{t.resetAll}</span>
+              <button
+                onClick={resetAll}
+                className={`px-3 py-1 rounded-lg flex items-center space-x-2 text-red-600 hover:bg-red-100 dark:hover:bg-red-900`}
+              >
+                <Trash2 className="w-4 h-4" />
               </button>
             </div>
 
