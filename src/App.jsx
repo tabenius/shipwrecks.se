@@ -2222,7 +2222,7 @@ const ShipwreckExplorer = () => {
       )}
 
       {helpVisible && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setHelpVisible(false)}>
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000]" onClick={() => setHelpVisible(false)}>
           <div className={`${currentTheme.cardBg} ${currentTheme.text} rounded-lg shadow-xl p-6 max-w-md mx-4`} onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-bold">{t.keyboardShortcuts}</h2>
@@ -2268,7 +2268,7 @@ const ShipwreckExplorer = () => {
       )}
 
       {loginModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setLoginModalOpen(false)}>
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000]" onClick={() => setLoginModalOpen(false)}>
           <div className={`${currentTheme.cardBg} ${currentTheme.text} rounded-lg shadow-xl p-6 w-80 mx-4`} onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-bold">{t.login}</h2>
@@ -2312,7 +2312,7 @@ const ShipwreckExplorer = () => {
       )}
 
       {csvImportModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => { if (!csvModalJustOpened.current) setCsvImportModalOpen(false); }}>
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000]" onClick={() => { if (!csvModalJustOpened.current) setCsvImportModalOpen(false); }}>
           <div className={`${currentTheme.cardBg} ${currentTheme.text} rounded-lg shadow-xl p-6 w-80 mx-4`} onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-bold">{t.importCsv}</h2>
