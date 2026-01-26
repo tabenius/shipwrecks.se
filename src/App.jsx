@@ -47,7 +47,7 @@ const ShipwreckExplorer = () => {
       wreckDetails: 'Wreck Details',
       name: 'Name',
       yearSunk: 'Year Sunk',
-      yearRange: 'Year Range',
+      yearRange: 'Year',
       depth: 'Depth',
       depthMeters: 'm',
       coordinates: 'Coordinates',
@@ -124,7 +124,7 @@ const ShipwreckExplorer = () => {
       wreckDetails: 'Vrakdetaljer',
       name: 'Namn',
       yearSunk: 'År sjunket',
-      yearRange: 'Årsintervall',
+      yearRange: 'År',
       depth: 'Djup',
       depthMeters: 'm',
       coordinates: 'Koordinater',
@@ -1899,32 +1899,6 @@ const ShipwreckExplorer = () => {
 
           {/* Desktop menu */}
           <div className="hidden md:flex items-center space-x-2">
-            {/* GPS button - icon only on md, text on lg */}
-            <button
-              onClick={toggleLocation}
-              className={`px-2 py-1 rounded-lg border flex items-center space-x-1 ${
-                trackingLocation
-                  ? `${currentTheme.button} text-white`
-                  : `${currentTheme.buttonSecondary}`
-              }`}
-              title={trackingLocation ? 'Disable GPS (G)' : 'Enable GPS (G)'}
-            >
-              {trackingLocation ? <Navigation className="w-4 h-4" /> : <NavigationOff className="w-4 h-4" />}
-              <span className="hidden lg:inline text-sm">{trackingLocation ? t.gpsOn : t.gps}</span>
-            </button>
-
-            {/* Layers button */}
-            <button
-              onClick={() => setLayerChooserVisible(prev => !prev)}
-              className={`px-2 py-1 rounded-lg border flex items-center space-x-1 ${
-                layerChooserVisible ? `${currentTheme.button} text-white` : `${currentTheme.buttonSecondary}`
-              }`}
-              title={`${t.toggleLayers} (M)`}
-            >
-              <Map className="w-4 h-4" />
-              <span className="hidden lg:inline text-sm">{t.layers}</span>
-            </button>
-
             {/* Filter select */}
             <select
               value={filter}
@@ -1972,6 +1946,27 @@ const ShipwreckExplorer = () => {
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="p-2 space-y-2">
+                    {/* GPS */}
+                    <button
+                      onClick={() => { toggleLocation(); }}
+                      className={`w-full px-2 py-1 rounded flex items-center space-x-2 text-sm ${
+                        trackingLocation ? currentTheme.button + ' text-white' : currentTheme.buttonSecondary
+                      }`}
+                    >
+                      {trackingLocation ? <Navigation className="w-4 h-4" /> : <NavigationOff className="w-4 h-4" />}
+                      <span>{trackingLocation ? t.gpsOn : t.gps}</span>
+                    </button>
+                    {/* Layers */}
+                    <button
+                      onClick={() => { setLayerChooserVisible(prev => !prev); }}
+                      className={`w-full px-2 py-1 rounded flex items-center space-x-2 text-sm ${
+                        layerChooserVisible ? currentTheme.button + ' text-white' : currentTheme.buttonSecondary
+                      }`}
+                    >
+                      <Map className="w-4 h-4" />
+                      <span>{t.layers}</span>
+                    </button>
+                    <hr className={`${currentTheme.border}`} />
                     {/* Theme */}
                     <div className="flex items-center justify-between">
                       <span className={`text-sm ${currentTheme.textSecondary}`}>{t.theme}</span>
