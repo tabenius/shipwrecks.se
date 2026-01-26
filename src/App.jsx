@@ -4,7 +4,6 @@ import initialWrecksData from './data/wrecks.json';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
 import usersData from './data/users.json';
-import splashImage from './splash.png';
 
 const ShipwreckExplorer = () => {
   const [showSplash, setShowSplash] = useState(true);
@@ -1902,12 +1901,17 @@ const ShipwreckExplorer = () => {
   // Show splash screen for 2 seconds
   if (showSplash) {
     return (
-      <div className="h-screen w-screen flex items-center justify-center bg-sky-900">
+      <div className="h-screen w-screen flex flex-col items-center justify-center bg-sky-900">
         <img
-          src={splashImage}
+          src="/splash.png"
           alt="Swedish Shipwreck Explorer"
-          className="max-w-full max-h-full object-contain"
+          className="max-w-full max-h-[80vh] object-contain"
+          onError={(e) => { e.target.style.display = 'none'; }}
         />
+        <h1 className="text-4xl md:text-6xl font-bold text-white mt-4">
+          {t.title}
+        </h1>
+        <p className="text-sky-200 mt-2 text-lg">Loading...</p>
       </div>
     );
   }
