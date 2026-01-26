@@ -999,12 +999,21 @@ const ShipwreckExplorer = () => {
           ? Math.max(0, ...wrecks.map(w => w.id))
           : 0;
 
-        // Helper to parse coordinate (handles both . and , as decimal separator)
+        // Helper to parse coordinate (handles N/S/E/W prefixes and both . and , as decimal separator)
         const parseCoord = (val) => {
           if (!val) return 0;
+          let str = val.trim();
+          let sign = 1;
+          // Handle N/S/E/W prefixes or suffixes
+          if (str.match(/^[Ss]/)) { sign = -1; str = str.substring(1); }
+          else if (str.match(/[Ss]$/)) { sign = -1; str = str.slice(0, -1); }
+          else if (str.match(/^[Ww]/)) { sign = -1; str = str.substring(1); }
+          else if (str.match(/[Ww]$/)) { sign = -1; str = str.slice(0, -1); }
+          else if (str.match(/^[NnEe]/)) { str = str.substring(1); }
+          else if (str.match(/[NnEe]$/)) { str = str.slice(0, -1); }
           // Replace comma with dot for decimal separator
-          const normalized = val.replace(',', '.');
-          return parseFloat(normalized) || 0;
+          const normalized = str.replace(',', '.');
+          return (parseFloat(normalized) || 0) * sign;
         };
 
         for (let i = 1; i < lines.length; i++) {
