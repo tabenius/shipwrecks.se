@@ -229,6 +229,7 @@ const ShipwreckExplorer = () => {
   const [loginError, setLoginError] = useState('');
   const [csvImportModalOpen, setCsvImportModalOpen] = useState(false);
   const [csvImportMode, setCsvImportMode] = useState('append');
+  const csvModalJustOpened = React.useRef(false);
   const [loginForm, setLoginForm] = useState({ username: '', password: '' });
   const searchInputRef = React.useRef(null);
   const mapInstanceRef = React.useRef(null);
@@ -1935,7 +1936,12 @@ const ShipwreckExplorer = () => {
             </label>
 
             <button
-              onClick={() => setCsvImportModalOpen(true)}
+              onClick={(e) => {
+                e.stopPropagation();
+                csvModalJustOpened.current = true;
+                setCsvImportModalOpen(true);
+                setTimeout(() => { csvModalJustOpened.current = false; }, 300);
+              }}
               className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
               title={t.importCsv}
             >
@@ -2106,7 +2112,12 @@ const ShipwreckExplorer = () => {
             <div className="flex items-center justify-between">
               <span className={`text-sm ${currentTheme.textSecondary}`}>{t.importCsv}</span>
               <button
-                onClick={() => setCsvImportModalOpen(true)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  csvModalJustOpened.current = true;
+                  setCsvImportModalOpen(true);
+                  setTimeout(() => { csvModalJustOpened.current = false; }, 300);
+                }}
                 className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
               >
                 <UploadIcon className="w-4 h-4" />
@@ -2301,7 +2312,7 @@ const ShipwreckExplorer = () => {
       )}
 
       {csvImportModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setCsvImportModalOpen(false)}>
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => { if (!csvModalJustOpened.current) setCsvImportModalOpen(false); }}>
           <div className={`${currentTheme.cardBg} ${currentTheme.text} rounded-lg shadow-xl p-6 w-80 mx-4`} onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-bold">{t.importCsv}</h2>
