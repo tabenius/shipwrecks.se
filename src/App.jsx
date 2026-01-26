@@ -4,8 +4,10 @@ import initialWrecksData from './data/wrecks.json';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
 import usersData from './data/users.json';
+import splashImage from './splash.png';
 
 const ShipwreckExplorer = () => {
+  const [showSplash, setShowSplash] = useState(true);
   const [currentView, setCurrentView] = useState(() => localStorage.getItem('currentView') || 'map');
   const [selectedWreck, setSelectedWreck] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -184,6 +186,12 @@ const ShipwreckExplorer = () => {
   };
 
   const t = translations[language] || translations.en;
+
+  // Hide splash screen after 2 seconds
+  useEffect(() => {
+    const timer = setTimeout(() => setShowSplash(false), 2000);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Persist theme and mapLayer to localStorage
   useEffect(() => {
@@ -1890,6 +1898,19 @@ const ShipwreckExplorer = () => {
       )}
     </div>
   );
+
+  // Show splash screen for 2 seconds
+  if (showSplash) {
+    return (
+      <div className="h-screen w-screen flex items-center justify-center bg-sky-900">
+        <img
+          src={splashImage}
+          alt="Swedish Shipwreck Explorer"
+          className="max-w-full max-h-full object-contain"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className={`h-screen flex flex-col ${currentTheme.bg}`}>
