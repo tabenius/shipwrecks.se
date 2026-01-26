@@ -914,11 +914,27 @@ const ShipwreckExplorer = () => {
     reader.onload = (event) => {
       try {
         const text = event.target.result;
+        console.log('=== CSV IMPORT DEBUG ===');
+        console.log('Raw text length:', text.length);
+        console.log('First 500 chars:', text.substring(0, 500));
+
         const lines = text.split('\n').filter(line => line.trim());
-        if (lines.length < 2) return;
+        console.log('Number of lines:', lines.length);
+        if (lines.length < 2) {
+          console.log('ERROR: Less than 2 lines, aborting');
+          return;
+        }
+
+        // Detect delimiter (comma or semicolon)
+        const firstLine = lines[0];
+        const commaCount = (firstLine.match(/,/g) || []).length;
+        const semicolonCount = (firstLine.match(/;/g) || []).length;
+        const delimiter = semicolonCount > commaCount ? ';' : ',';
+        console.log('Detected delimiter:', delimiter, '(commas:', commaCount, 'semicolons:', semicolonCount, ')');
 
         // Parse header
-        const header = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/"/g, ''));
+        const header = lines[0].split(delimiter).map(h => h.trim().toLowerCase().replace(/"/g, ''));
+        console.log('Parsed headers:', header);
 
         // Find column indices
         const cols = {
@@ -930,6 +946,7 @@ const ShipwreckExplorer = () => {
           description: header.findIndex(h => h === 'description' || h === 'beskrivning'),
           miscellaneous: header.findIndex(h => h === 'miscellaneous' || h === 'misc' || h === 'övrigt'),
         };
+        console.log('Column indices:', cols);
 
         // Parse CSV value (handle quoted values)
         const parseValue = (val) => {
@@ -982,6 +999,14 @@ const ShipwreckExplorer = () => {
           ? Math.max(0, ...wrecks.map(w => w.id))
           : 0;
 
+        // Helper to parse coordinate (handles both . and , as decimal separator)
+        const parseCoord = (val) => {
+          if (!val) return 0;
+          // Replace comma with dot for decimal separator
+          const normalized = val.replace(',', '.');
+          return parseFloat(normalized) || 0;
+        };
+
         for (let i = 1; i < lines.length; i++) {
           // Simple CSV parsing (handles basic quoted values)
           const values = [];
@@ -990,7 +1015,7 @@ const ShipwreckExplorer = () => {
           for (const char of lines[i]) {
             if (char === '"') {
               inQuotes = !inQuotes;
-            } else if (char === ',' && !inQuotes) {
+            } else if (char === delimiter && !inQuotes) {
               values.push(current);
               current = '';
             } else {
@@ -999,11 +1024,17 @@ const ShipwreckExplorer = () => {
           }
           values.push(current);
 
+          console.log(`Row ${i}:`, values);
+
           const name = cols.name >= 0 ? parseValue(values[cols.name]) : '';
-          const lat = cols.latitude >= 0 ? parseFloat(parseValue(values[cols.latitude])) : 0;
-          const lon = cols.longitude >= 0 ? parseFloat(parseValue(values[cols.longitude])) : 0;
+          const latRaw = cols.latitude >= 0 ? parseValue(values[cols.latitude]) : '';
+          const lonRaw = cols.longitude >= 0 ? parseValue(values[cols.longitude]) : '';
+          const lat = parseCoord(latRaw);
+          const lon = parseCoord(lonRaw);
           const misc = cols.miscellaneous >= 0 ? parseValue(values[cols.miscellaneous]) : '';
           const desc = cols.description >= 0 ? parseValue(values[cols.description]) : '';
+
+          console.log(`  name="${name}" lat="${latRaw}"->${lat} lon="${lonRaw}"->${lon}`);
 
           // Parse depth - from depth column or from misc
           let depth = null;
@@ -1024,7 +1055,7 @@ const ShipwreckExplorer = () => {
           }
 
           if (name || lat || lon) {
-            newWrecks.push({
+            const wreck = {
               id: maxId + i,
               name: name || t.unknown,
               latitude: lat || 0,
@@ -1038,10 +1069,15 @@ const ShipwreckExplorer = () => {
               noteVisibility: 'private',
               starred: false,
               images: [],
-            });
+            };
+            console.log(`  -> Adding wreck:`, wreck);
+            newWrecks.push(wreck);
+          } else {
+            console.log(`  -> Skipping row (no name/lat/lon)`);
           }
         }
 
+        console.log(`Total wrecks parsed: ${newWrecks.length}`);
         if (newWrecks.length > 0) {
           if (csvImportMode === 'replace') {
             setWrecks(newWrecks);
