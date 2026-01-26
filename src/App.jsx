@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, Upload as UploadIcon, LogIn, LogOut, Eye, Users, Lock, Trash2 } from 'lucide-react';
+import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, Upload as UploadIcon, LogIn, LogOut, Eye, Users, Lock, Trash2, MoreVertical, Settings } from 'lucide-react';
 import initialWrecksData from './data/wrecks.json';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
@@ -220,6 +220,7 @@ const ShipwreckExplorer = () => {
   const [helpVisible, setHelpVisible] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [desktopMoreOpen, setDesktopMoreOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentUser, setCurrentUser] = useState(() => {
     const saved = localStorage.getItem('currentUser');
@@ -1897,55 +1898,38 @@ const ShipwreckExplorer = () => {
           <h1 className={`text-lg md:text-2xl font-bold ${currentTheme.text}`}>{t.title}</h1>
 
           {/* Desktop menu */}
-          <div className="hidden md:flex items-center space-x-4">
+          <div className="hidden md:flex items-center space-x-2">
+            {/* GPS button - icon only on md, text on lg */}
             <button
               onClick={toggleLocation}
-              className={`px-3 py-1 rounded-lg border flex items-center space-x-2 ${
+              className={`px-2 py-1 rounded-lg border flex items-center space-x-1 ${
                 trackingLocation
                   ? `${currentTheme.button} text-white`
                   : `${currentTheme.buttonSecondary}`
               }`}
               title={trackingLocation ? 'Disable GPS (G)' : 'Enable GPS (G)'}
             >
-              {trackingLocation ? (
-                <Navigation className="w-4 h-4" />
-              ) : (
-                <NavigationOff className="w-4 h-4" />
-              )}
-              <span className="text-sm">
-                {trackingLocation ? t.gpsOn : t.gps}
-              </span>
+              {trackingLocation ? <Navigation className="w-4 h-4" /> : <NavigationOff className="w-4 h-4" />}
+              <span className="hidden lg:inline text-sm">{trackingLocation ? t.gpsOn : t.gps}</span>
             </button>
 
+            {/* Layers button */}
             <button
               onClick={() => setLayerChooserVisible(prev => !prev)}
-              className={`px-3 py-1 rounded-lg border flex items-center space-x-2 ${
-                layerChooserVisible
-                  ? `${currentTheme.button} text-white`
-                  : `${currentTheme.buttonSecondary}`
+              className={`px-2 py-1 rounded-lg border flex items-center space-x-1 ${
+                layerChooserVisible ? `${currentTheme.button} text-white` : `${currentTheme.buttonSecondary}`
               }`}
               title={`${t.toggleLayers} (M)`}
             >
               <Map className="w-4 h-4" />
-              <span className="text-sm">{t.layers}</span>
+              <span className="hidden lg:inline text-sm">{t.layers}</span>
             </button>
 
-            <select
-              value={theme}
-              onChange={(e) => setTheme(e.target.value)}
-              className={`px-3 py-1 rounded-lg border ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text}`}
-            >
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="solarizedLight">Solarized Light</option>
-              <option value="solarizedDark">Solarized Dark</option>
-              <option value="solarizedGruvbox">Solarized Gruvbox</option>
-            </select>
-
+            {/* Filter select */}
             <select
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              className={`px-3 py-1 rounded-lg border ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text}`}
+              className={`px-2 py-1 rounded-lg border text-sm ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text}`}
             >
               <option value="all">{t.allWrecks}</option>
               <option value="starred">{t.starred}</option>
@@ -1953,96 +1937,134 @@ const ShipwreckExplorer = () => {
               <option value="withoutNotes">{t.withoutNotes}</option>
             </select>
 
-            <select
-              value={language}
-              onChange={(e) => setLanguage(e.target.value)}
-              className={`px-3 py-1 rounded-lg border ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text}`}
-            >
-              <option value="en">English</option>
-              <option value="sv">Svenska</option>
-            </select>
-
-            <button
-              onClick={exportData}
-              className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
-              title={t.export}
-            >
-              <Download className="w-4 h-4" />
-              <span className="text-sm">{t.export}</span>
-            </button>
-
-            <label
-              className={`px-3 py-1 rounded-lg flex items-center space-x-2 cursor-pointer ${currentTheme.buttonSecondary}`}
-              title={t.import}
-            >
-              <UploadIcon className="w-4 h-4" />
-              <span className="text-sm">{t.import}</span>
-              <input type="file" accept=".json" onChange={importData} className="hidden" />
-            </label>
-
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                csvModalJustOpened.current = true;
-                setCsvImportModalOpen(true);
-                setTimeout(() => { csvModalJustOpened.current = false; }, 300);
-              }}
-              className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
-              title={t.importCsv}
-            >
-              <UploadIcon className="w-4 h-4" />
-              <span className="text-sm">{t.importCsv}</span>
-            </button>
-
-            <button
-              onClick={resetAll}
-              className={`px-3 py-1 rounded-lg flex items-center space-x-2 text-red-600 hover:bg-red-100 dark:hover:bg-red-900`}
-              title={t.resetAll}
-            >
-              <Trash2 className="w-4 h-4" />
-              <span className="text-sm">{t.resetAll}</span>
-            </button>
-
-            {currentUser ? (
-              <button
-                onClick={handleLogout}
-                className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
-                title={`${t.loggedInAs} ${currentUser.displayName}`}
-              >
-                <LogOut className="w-4 h-4" />
-                <span className="text-sm">{currentUser.displayName}</span>
-              </button>
-            ) : (
-              <button
-                onClick={() => setLoginModalOpen(true)}
-                className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
-              >
-                <LogIn className="w-4 h-4" />
-                <span className="text-sm">{t.login}</span>
-              </button>
-            )}
-
+            {/* Map/List toggle */}
             <div className="flex border rounded-lg overflow-hidden">
               <button
                 onClick={() => setCurrentView('map')}
-                className={`px-3 py-1 flex items-center space-x-1 ${
+                className={`px-2 py-1 flex items-center ${
                   currentView === 'map' ? currentTheme.button + ' text-white' : currentTheme.buttonSecondary
                 }`}
               >
                 <Map className="w-4 h-4" />
-                <span>{t.map}</span>
               </button>
               <button
                 onClick={() => setCurrentView('list')}
-                className={`px-3 py-1 flex items-center space-x-1 ${
+                className={`px-2 py-1 flex items-center ${
                   currentView === 'list' ? currentTheme.button + ' text-white' : currentTheme.buttonSecondary
                 }`}
               >
                 <List className="w-4 h-4" />
-                <span>{t.list}</span>
               </button>
             </div>
+
+            {/* More dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => setDesktopMoreOpen(prev => !prev)}
+                className={`px-2 py-1 rounded-lg border flex items-center ${currentTheme.buttonSecondary}`}
+                title="More options"
+              >
+                <MoreVertical className="w-4 h-4" />
+              </button>
+              {desktopMoreOpen && (
+                <div
+                  className={`absolute right-0 top-full mt-1 w-56 rounded-lg border shadow-xl ${currentTheme.border} ${currentTheme.cardBg} z-[100]`}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="p-2 space-y-2">
+                    {/* Theme */}
+                    <div className="flex items-center justify-between">
+                      <span className={`text-sm ${currentTheme.textSecondary}`}>{t.theme}</span>
+                      <select
+                        value={theme}
+                        onChange={(e) => setTheme(e.target.value)}
+                        className={`px-2 py-1 rounded border text-sm ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text}`}
+                      >
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
+                        <option value="solarizedLight">Sol. Light</option>
+                        <option value="solarizedDark">Sol. Dark</option>
+                        <option value="solarizedGruvbox">Gruvbox</option>
+                      </select>
+                    </div>
+                    {/* Language */}
+                    <div className="flex items-center justify-between">
+                      <span className={`text-sm ${currentTheme.textSecondary}`}>{t.language}</span>
+                      <select
+                        value={language}
+                        onChange={(e) => setLanguage(e.target.value)}
+                        className={`px-2 py-1 rounded border text-sm ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text}`}
+                      >
+                        <option value="en">English</option>
+                        <option value="sv">Svenska</option>
+                      </select>
+                    </div>
+                    <hr className={`${currentTheme.border}`} />
+                    {/* Export */}
+                    <button
+                      onClick={() => { exportData(); setDesktopMoreOpen(false); }}
+                      className={`w-full px-2 py-1 rounded flex items-center space-x-2 text-sm ${currentTheme.buttonSecondary}`}
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>{t.export}</span>
+                    </button>
+                    {/* Import JSON */}
+                    <label className={`w-full px-2 py-1 rounded flex items-center space-x-2 text-sm cursor-pointer ${currentTheme.buttonSecondary}`}>
+                      <UploadIcon className="w-4 h-4" />
+                      <span>{t.import}</span>
+                      <input type="file" accept=".json" onChange={(e) => { importData(e); setDesktopMoreOpen(false); }} className="hidden" />
+                    </label>
+                    {/* Import CSV */}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        csvModalJustOpened.current = true;
+                        setCsvImportModalOpen(true);
+                        setDesktopMoreOpen(false);
+                        setTimeout(() => { csvModalJustOpened.current = false; }, 300);
+                      }}
+                      className={`w-full px-2 py-1 rounded flex items-center space-x-2 text-sm ${currentTheme.buttonSecondary}`}
+                    >
+                      <UploadIcon className="w-4 h-4" />
+                      <span>{t.importCsv}</span>
+                    </button>
+                    <hr className={`${currentTheme.border}`} />
+                    {/* Login/Logout */}
+                    {currentUser ? (
+                      <button
+                        onClick={() => { handleLogout(); setDesktopMoreOpen(false); }}
+                        className={`w-full px-2 py-1 rounded flex items-center space-x-2 text-sm ${currentTheme.buttonSecondary}`}
+                      >
+                        <LogOut className="w-4 h-4" />
+                        <span>{currentUser.displayName}</span>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => { setLoginModalOpen(true); setDesktopMoreOpen(false); }}
+                        className={`w-full px-2 py-1 rounded flex items-center space-x-2 text-sm ${currentTheme.buttonSecondary}`}
+                      >
+                        <LogIn className="w-4 h-4" />
+                        <span>{t.login}</span>
+                      </button>
+                    )}
+                    {/* Reset */}
+                    <button
+                      onClick={() => { resetAll(); setDesktopMoreOpen(false); }}
+                      className={`w-full px-2 py-1 rounded flex items-center space-x-2 text-sm text-red-600 hover:bg-red-100`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>{t.resetAll}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
+
+          {/* Backdrop to close desktop more menu */}
+          {desktopMoreOpen && (
+            <div className="fixed inset-0 z-[99]" onClick={() => setDesktopMoreOpen(false)} />
+          )}
 
           {/* Mobile buttons */}
           <div className="md:hidden flex items-center space-x-2">
