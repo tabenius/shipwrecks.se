@@ -1903,7 +1903,7 @@ const ShipwreckExplorer = () => {
     return (
       <div className="h-screen w-screen flex flex-col items-center justify-center bg-sky-900">
         <img
-          src="/splash.png"
+          src="/splash.webp"
           alt="Swedish Shipwreck Explorer"
           className="max-w-full max-h-[80vh] object-contain"
           onError={(e) => { e.target.style.display = 'none'; }}
