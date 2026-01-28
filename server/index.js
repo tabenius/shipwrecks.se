@@ -22,6 +22,7 @@ import {
   getPaymentStats,
   PaymentStatus
 } from './payments.js';
+import { parseGPX, generateGPX, validateGPX } from './gpx.js';
 
 // ESM dirname workaround
 const __filename = fileURLToPath(import.meta.url);
@@ -234,7 +235,10 @@ const ALLOWED_MIME_TYPES = [
   'text/tab-separated-values',
   'text/plain',
   'application/csv',
-  'application/vnd.ms-excel' // Sometimes CSV files are detected as this
+  'application/vnd.ms-excel', // Sometimes CSV files are detected as this
+  'application/gpx+xml',
+  'application/xml',
+  'text/xml'
 ];
 
 const upload = multer({
@@ -245,11 +249,11 @@ const upload = multer({
   },
   fileFilter: (req, file, cb) => {
     // Check file extension
-    const allowedExtensions = ['.csv', '.tsv', '.txt'];
+    const allowedExtensions = ['.csv', '.tsv', '.txt', '.gpx'];
     const ext = path.extname(file.originalname).toLowerCase();
 
     if (!allowedExtensions.includes(ext)) {
-      return cb(new Error('Only CSV, TSV, and TXT files are allowed'));
+      return cb(new Error('Only CSV, TSV, TXT, and GPX files are allowed'));
     }
 
     // Check MIME type
@@ -803,6 +807,109 @@ app.post('/api/import/server', async (req, res) => {
     
   } catch (error) {
     logger.error('Server CSV import error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============================================================================
+// GPX IMPORT/EXPORT ROUTES
+// ============================================================================
+
+// Import GPX file
+app.post('/api/import/gpx', upload.single('file'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+
+    // Read GPX file
+    const gpxContent = await fs.readFile(req.file.path, 'utf-8');
+
+    // Validate GPX
+    const validation = validateGPX(gpxContent);
+    if (!validation.valid) {
+      await fs.unlink(req.file.path);
+      return res.status(400).json({
+        error: 'Invalid GPX file',
+        details: validation.errors
+      });
+    }
+
+    // Parse GPX
+    const waypoints = parseGPX(gpxContent);
+
+    // Clean up uploaded file
+    await fs.unlink(req.file.path);
+
+    if (waypoints.length === 0) {
+      return res.status(400).json({ error: 'No valid waypoints found in GPX file' });
+    }
+
+    // Convert waypoints to wreck format
+    const wrecks = waypoints.map((wpt, index) => ({
+      id: Date.now() + index,
+      name: wpt.name,
+      latitude: wpt.latitude,
+      longitude: wpt.longitude,
+      yearStart: wpt.year,
+      yearEnd: wpt.year,
+      depth: wpt.depth,
+      description: wpt.description,
+      miscellaneous: '',
+      userNote: '',
+      noteVisibility: 'private',
+      starred: false,
+      images: []
+    }));
+
+    res.json({
+      success: true,
+      total: waypoints.length,
+      valid: wrecks.length,
+      invalid: 0,
+      wrecks,
+      errors: []
+    });
+
+  } catch (error) {
+    logger.error('GPX import error:', error);
+
+    // Clean up file on error
+    if (req.file) {
+      try {
+        await fs.unlink(req.file.path);
+      } catch (e) {
+        // Ignore cleanup errors
+      }
+    }
+
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Export wrecks as GPX
+app.post('/api/export/gpx', async (req, res) => {
+  try {
+    const { wrecks, name, description } = req.body;
+
+    if (!Array.isArray(wrecks) || wrecks.length === 0) {
+      return res.status(400).json({ error: 'Wrecks array is required' });
+    }
+
+    // Generate GPX
+    const gpxContent = generateGPX(wrecks, {
+      name: name || 'Swedish Shipwrecks',
+      description: description || 'Exported shipwreck locations'
+    });
+
+    // Set response headers for file download
+    res.setHeader('Content-Type', 'application/gpx+xml');
+    res.setHeader('Content-Disposition', 'attachment; filename="shipwrecks.gpx"');
+
+    res.send(gpxContent);
+
+  } catch (error) {
+    logger.error('GPX export error:', error);
     res.status(500).json({ error: error.message });
   }
 });

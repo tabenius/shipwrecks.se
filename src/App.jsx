@@ -88,6 +88,8 @@ const ShipwreckExplorer = () => {
       export: 'Export',
       import: 'Import',
       importCsv: 'Import CSV',
+      exportGpx: 'Export GPX',
+      importGpx: 'Import GPX',
       csvImportMode: 'Import Mode',
       replaceAll: 'Replace all wrecks',
       appendToDb: 'Append to existing',
@@ -165,6 +167,8 @@ const ShipwreckExplorer = () => {
       export: 'Exportera',
       import: 'Importera',
       importCsv: 'Importera CSV',
+      exportGpx: 'Exportera GPX',
+      importGpx: 'Importera GPX',
       csvImportMode: 'Importläge',
       replaceAll: 'Ersätt alla vrak',
       appendToDb: 'Lägg till befintliga',
@@ -885,6 +889,105 @@ const ShipwreckExplorer = () => {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  };
+
+  const exportGPX = async () => {
+    try {
+      const response = await fetch('http://localhost:3001/api/export/gpx', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          wrecks: wrecks.map(wreck => ({
+            name: wreck.name,
+            latitude: wreck.latitude,
+            longitude: wreck.longitude,
+            yearStart: wreck.yearStart,
+            yearEnd: wreck.yearEnd,
+            year: wreck.yearStart || wreck.year,
+            depth: wreck.depth,
+            description: wreck.description,
+            miscellaneous: wreck.miscellaneous,
+            userNote: wreck.userNote
+          })),
+          name: 'Swedish Shipwrecks',
+          description: `Exported on ${new Date().toLocaleDateString()}`
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('GPX export failed');
+      }
+
+      const gpxContent = await response.text();
+      const blob = new Blob([gpxContent], { type: 'application/gpx+xml' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `shipwrecks-${new Date().toISOString().split('T')[0]}.gpx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      logger.error('GPX export failed:', err);
+      alert('Failed to export GPX file');
+    }
+  };
+
+  const importGPX = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await fetch('http://localhost:3001/api/import/gpx', {
+        method: 'POST',
+        body: formData
+      });
+
+      if (!response.ok) {
+        let errorMessage = 'GPX import failed';
+        try {
+          const errorData = await response.json();
+          errorMessage = errorData.error || errorMessage;
+        } catch (e) {
+          errorMessage = `GPX import failed: ${response.status} ${response.statusText}`;
+        }
+        throw new Error(errorMessage);
+      }
+
+      const result = await response.json();
+      const importedWrecks = result.wrecks || [];
+
+      if (importedWrecks.length > 0) {
+        // Generate IDs for imported wrecks
+        const newWrecks = importedWrecks.map((wreck, index) => ({
+          ...wreck,
+          id: `gpx-${Date.now()}-${index}`,
+          visibility: currentUser?.id ? 'private' : 'public',
+          userId: currentUser?.id || null,
+          groupId: currentUser?.groupId || null
+        }));
+
+        // Add to existing wrecks
+        setWrecks(prev => [...prev, ...newWrecks]);
+        logger.debug(`GPX import successful: ${newWrecks.length} waypoints imported`);
+        alert(`GPX import successful! Imported ${newWrecks.length} waypoint(s).`);
+      } else {
+        logger.warn('GPX import: No waypoints found');
+        alert('GPX import: No waypoints found in file.');
+      }
+    } catch (err) {
+      logger.error('GPX import failed:', err);
+      alert(err.message || 'Failed to import GPX file');
+    }
+
+    // Reset input
+    e.target.value = '';
   };
 
   const resetAll = () => {
@@ -2103,6 +2206,14 @@ const ShipwreckExplorer = () => {
                       <Download className="w-4 h-4" />
                       <span>{t.export}</span>
                     </button>
+                    {/* Export GPX */}
+                    <button
+                      onClick={() => { exportGPX(); setDesktopMoreOpen(false); }}
+                      className={`w-full px-2 py-1 rounded flex items-center space-x-2 text-sm ${currentTheme.buttonSecondary}`}
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>{t.exportGpx}</span>
+                    </button>
                     {/* Import JSON */}
                     <label className={`w-full px-2 py-1 rounded flex items-center space-x-2 text-sm cursor-pointer ${currentTheme.buttonSecondary}`}>
                       <UploadIcon className="w-4 h-4" />
@@ -2123,6 +2234,12 @@ const ShipwreckExplorer = () => {
                       <UploadIcon className="w-4 h-4" />
                       <span>{t.importCsv}</span>
                     </button>
+                    {/* Import GPX */}
+                    <label className={`w-full px-2 py-1 rounded flex items-center space-x-2 text-sm cursor-pointer ${currentTheme.buttonSecondary}`}>
+                      <UploadIcon className="w-4 h-4" />
+                      <span>{t.importGpx}</span>
+                      <input type="file" accept=".gpx,.xml" onChange={(e) => { importGPX(e); setDesktopMoreOpen(false); }} className="hidden" />
+                    </label>
                     <hr className={`${currentTheme.border}`} />
                     {/* Login/Logout */}
                     {currentUser ? (
@@ -2268,6 +2385,26 @@ const ShipwreckExplorer = () => {
               >
                 <UploadIcon className="w-4 h-4" />
                 <input type="file" accept=".json" onChange={importData} className="hidden" />
+              </label>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <span className={`text-sm ${currentTheme.textSecondary}`}>{t.exportGpx}</span>
+              <button
+                onClick={exportGPX}
+                className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
+              >
+                <Download className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <span className={`text-sm ${currentTheme.textSecondary}`}>{t.importGpx}</span>
+              <label
+                className={`px-3 py-1 rounded-lg flex items-center space-x-2 cursor-pointer ${currentTheme.buttonSecondary}`}
+              >
+                <UploadIcon className="w-4 h-4" />
+                <input type="file" accept=".gpx,.xml" onChange={importGPX} className="hidden" />
               </label>
             </div>
 
