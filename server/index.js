@@ -11,6 +11,17 @@ import simpleGit from 'simple-git';
 import bodyParser from 'body-parser';
 import crypto from 'crypto';
 import { fileTypeFromFile } from 'file-type';
+import {
+  initializePaymentData,
+  recordPayment,
+  updatePaymentStatus,
+  grantPremiumAccess,
+  checkPremiumStatus,
+  getUserPayments,
+  handleRefund,
+  getPaymentStats,
+  PaymentStatus
+} from './payments.js';
 
 // ESM dirname workaround
 const __filename = fileURLToPath(import.meta.url);
@@ -18,6 +29,9 @@ const __dirname = path.dirname(__filename);
 
 // Load environment variables
 dotenv.config();
+
+// Initialize payment data
+await initializePaymentData();
 
 // Debug logging utility
 const DEBUG = process.env.DEBUG === 'true';
@@ -105,20 +119,92 @@ app.post('/api/webhook', bodyParser.raw({ type: 'application/json' }), async (re
   }
 
   // Handle the event
-  switch (event.type) {
-    case 'payment_intent.succeeded':
-      const paymentIntent = event.data.object;
-      logger.info('PaymentIntent was successful!', paymentIntent.id);
-      // TODO: Grant access to premium features
-      break;
-    case 'payment_intent.payment_failed':
-      logger.warn('Payment failed:', event.data.object.id);
-      break;
-    default:
-      logger.debug(`Unhandled event type ${event.type}`);
-  }
+  try {
+    switch (event.type) {
+      case 'payment_intent.succeeded': {
+        const paymentIntent = event.data.object;
+        logger.info('PaymentIntent succeeded:', paymentIntent.id);
 
-  res.json({ received: true });
+        // Extract user ID from metadata (should be set when creating payment intent)
+        const userId = paymentIntent.metadata?.userId;
+
+        if (!userId) {
+          logger.warn('PaymentIntent succeeded but no userId in metadata:', paymentIntent.id);
+          break;
+        }
+
+        // Record the payment
+        await recordPayment({
+          paymentIntentId: paymentIntent.id,
+          userId,
+          amount: paymentIntent.amount,
+          currency: paymentIntent.currency,
+          status: PaymentStatus.SUCCEEDED,
+          customerId: paymentIntent.customer,
+          metadata: paymentIntent.metadata
+        });
+
+        // Grant premium access
+        const subscription = await grantPremiumAccess(userId, paymentIntent.id, paymentIntent.amount);
+
+        logger.info(`Premium access granted to user ${userId} until ${subscription.expiresAt}`);
+        break;
+      }
+
+      case 'payment_intent.payment_failed': {
+        const paymentIntent = event.data.object;
+        logger.warn('PaymentIntent failed:', paymentIntent.id);
+
+        const userId = paymentIntent.metadata?.userId;
+
+        if (userId) {
+          await recordPayment({
+            paymentIntentId: paymentIntent.id,
+            userId,
+            amount: paymentIntent.amount,
+            currency: paymentIntent.currency,
+            status: PaymentStatus.FAILED,
+            customerId: paymentIntent.customer,
+            metadata: { ...paymentIntent.metadata, error: paymentIntent.last_payment_error }
+          });
+        }
+        break;
+      }
+
+      case 'payment_intent.canceled': {
+        const paymentIntent = event.data.object;
+        logger.info('PaymentIntent canceled:', paymentIntent.id);
+
+        const userId = paymentIntent.metadata?.userId;
+
+        if (userId) {
+          await updatePaymentStatus(paymentIntent.id, PaymentStatus.CANCELED);
+        }
+        break;
+      }
+
+      case 'charge.refunded': {
+        const charge = event.data.object;
+        logger.info('Charge refunded:', charge.id);
+
+        // Find the payment intent and handle refund
+        const paymentIntentId = charge.payment_intent;
+        if (paymentIntentId) {
+          await handleRefund(paymentIntentId, 'Customer requested refund');
+        }
+        break;
+      }
+
+      default:
+        logger.debug(`Unhandled webhook event type: ${event.type}`);
+    }
+
+    res.json({ received: true });
+  } catch (err) {
+    logger.error('Error processing webhook:', err);
+    // Still return 200 to acknowledge receipt
+    res.json({ received: true, error: err.message });
+  }
 });
 
 // JSON body parser for all other routes
@@ -196,16 +282,24 @@ app.get('/api/config', (req, res) => {
 // Create payment intent
 app.post('/api/create-payment-intent', async (req, res) => {
   try {
-    const { amount, currency = 'usd', description } = req.body;
+    const { amount, currency = 'usd', description, userId } = req.body;
 
     if (!amount || amount < 50) {
       return res.status(400).json({ error: 'Amount must be at least $0.50' });
+    }
+
+    if (!userId) {
+      return res.status(400).json({ error: 'userId is required' });
     }
 
     const paymentIntent = await stripe.paymentIntents.create({
       amount: Math.round(amount), // Amount in cents
       currency,
       description: description || 'Shipwreck Explorer Premium',
+      metadata: {
+        userId,
+        product: 'premium_access'
+      },
       automatic_payment_methods: {
         enabled: true,
       },
@@ -241,6 +335,52 @@ app.post('/api/create-checkout-session', async (req, res) => {
     res.json({ sessionId: session.id, url: session.url });
   } catch (error) {
     logger.error('Checkout session creation error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Check user's premium status
+app.get('/api/premium/status/:userId', async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    if (!userId) {
+      return res.status(400).json({ error: 'userId is required' });
+    }
+
+    const status = await checkPremiumStatus(userId);
+    res.json(status);
+  } catch (error) {
+    logger.error('Premium status check error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get user's payment history
+app.get('/api/payments/history/:userId', async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    if (!userId) {
+      return res.status(400).json({ error: 'userId is required' });
+    }
+
+    const payments = await getUserPayments(userId);
+    res.json({ payments });
+  } catch (error) {
+    logger.error('Payment history error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get payment statistics (admin only - in production, add authentication)
+app.get('/api/payments/stats', async (req, res) => {
+  try {
+    // TODO: Add admin authentication middleware
+    const stats = await getPaymentStats();
+    res.json(stats);
+  } catch (error) {
+    logger.error('Payment stats error:', error);
     res.status(500).json({ error: error.message });
   }
 });
