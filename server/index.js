@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import simpleGit from 'simple-git';
 import bodyParser from 'body-parser';
 import crypto from 'crypto';
+import { fileTypeFromFile } from 'file-type';
 
 // ESM dirname workaround
 const __filename = fileURLToPath(import.meta.url);
@@ -104,19 +105,43 @@ const storage = multer.diskStorage({
   }
 });
 
+// Allowed MIME types for uploads
+const ALLOWED_MIME_TYPES = [
+  'text/csv',
+  'text/tab-separated-values',
+  'text/plain',
+  'application/csv',
+  'application/vnd.ms-excel' // Sometimes CSV files are detected as this
+];
+
 const upload = multer({
   storage: storage,
   limits: {
-    fileSize: parseInt(process.env.MAX_FILE_SIZE) || 10 * 1024 * 1024 // 10MB default
+    fileSize: parseInt(process.env.MAX_FILE_SIZE) || 10 * 1024 * 1024, // 10MB default
+    files: 1 // Only allow 1 file at a time
   },
   fileFilter: (req, file, cb) => {
-    const allowedTypes = ['.csv', '.tsv', '.txt'];
+    // Check file extension
+    const allowedExtensions = ['.csv', '.tsv', '.txt'];
     const ext = path.extname(file.originalname).toLowerCase();
-    if (allowedTypes.includes(ext)) {
-      cb(null, true);
-    } else {
-      cb(new Error('Only CSV, TSV, and TXT files are allowed'));
+
+    if (!allowedExtensions.includes(ext)) {
+      return cb(new Error('Only CSV, TSV, and TXT files are allowed'));
     }
+
+    // Check MIME type
+    if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+      logger.warn(`Rejected file with MIME type: ${file.mimetype}`);
+      return cb(new Error(`Invalid file type. Expected CSV/TSV/TXT, got: ${file.mimetype}`));
+    }
+
+    // Check filename for suspicious patterns
+    const filename = path.basename(file.originalname);
+    if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+      return cb(new Error('Invalid filename'));
+    }
+
+    cb(null, true);
   }
 });
 
@@ -432,8 +457,33 @@ app.post('/api/import/upload', upload.single('file'), async (req, res) => {
       return res.status(400).json({ error: 'No file uploaded' });
     }
 
+    // Validate file size wasn't exceeded
+    if (req.file.size > (parseInt(process.env.MAX_FILE_SIZE) || 10 * 1024 * 1024)) {
+      await fs.unlink(req.file.path);
+      return res.status(400).json({ error: 'File size exceeds maximum allowed size' });
+    }
+
+    // Perform magic number detection
+    const fileType = await fileTypeFromFile(req.file.path);
+
+    // Text files (CSV, TSV) often don't have a detectable magic number
+    // If fileType is undefined, that's OK for plain text files
+    // But if it IS detected and it's not a text type, reject it
+    if (fileType) {
+      const allowedMagicTypes = ['text/plain'];
+      if (!allowedMagicTypes.includes(fileType.mime) &&
+          !fileType.mime.startsWith('text/') &&
+          !fileType.mime.includes('csv')) {
+        logger.warn(`Rejected file with detected type: ${fileType.mime}`);
+        await fs.unlink(req.file.path);
+        return res.status(400).json({
+          error: `File content does not match expected type. Detected: ${fileType.mime}`
+        });
+      }
+    }
+
     const delimiter = req.body.delimiter || (req.file.originalname.endsWith('.tsv') ? '\t' : ',');
-    
+
     // Parse CSV
     const records = await parseCSV(req.file.path, delimiter);
     
@@ -478,24 +528,64 @@ app.post('/api/import/upload', upload.single('file'), async (req, res) => {
   }
 });
 
+// Whitelist of allowed server files for import
+const ALLOWED_SERVER_FILES = [
+  'wrecks.csv',
+  'wrecks.tsv',
+  'sample-wrecks.csv',
+  'test-data.csv',
+  'import.csv'
+];
+
 // Import from server file
 app.post('/api/import/server', async (req, res) => {
   try {
     const { filename, delimiter = ',' } = req.body;
-    
+
     if (!filename) {
       return res.status(400).json({ error: 'Filename is required' });
     }
-    
+
+    // Validate filename format
+    if (typeof filename !== 'string' || filename.length > 255) {
+      return res.status(400).json({ error: 'Invalid filename' });
+    }
+
+    // Security: Extract basename to prevent path traversal
+    const basename = path.basename(filename);
+
+    // Check against whitelist
+    if (!ALLOWED_SERVER_FILES.includes(basename)) {
+      logger.warn(`Rejected server import request for non-whitelisted file: ${basename}`);
+      return res.status(403).json({
+        error: 'File not allowed. Contact administrator to add file to whitelist.',
+        allowedFiles: ALLOWED_SERVER_FILES
+      });
+    }
+
     // Security: Only allow files from data directory
-    const dataDir = path.join(__dirname, '..', 'data');
-    const filePath = path.join(dataDir, path.basename(filename));
-    
+    const dataDir = path.resolve(__dirname, '..', 'data');
+    const filePath = path.resolve(path.join(dataDir, basename));
+
+    // Double-check that resolved path is still within data directory
+    if (!filePath.startsWith(dataDir + path.sep) && filePath !== dataDir) {
+      logger.error(`Path traversal attempt detected: ${filename} -> ${filePath}`);
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    // Additional check: no suspicious characters in basename
+    if (basename.includes('..') || basename.includes('/') || basename.includes('\\')) {
+      return res.status(400).json({ error: 'Invalid filename' });
+    }
+
     // Check if file exists
     try {
       await fs.access(filePath);
     } catch (error) {
-      return res.status(404).json({ error: 'File not found on server' });
+      return res.status(404).json({
+        error: 'File not found on server',
+        allowedFiles: ALLOWED_SERVER_FILES
+      });
     }
     
     // Parse CSV
