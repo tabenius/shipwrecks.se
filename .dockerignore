@@ -1,0 +1,39 @@
+# Node modules
+node_modules
+npm-debug.log
+
+# Development files
+.git
+.gitignore
+.env
+.env.local
+
+# Documentation
+*.md
+!README.md
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+dist
+build
+
+# Data files (will be in database)
+data/*.json
+data/*.log
+
+# Uploads (will be in volume)
+uploads/*
+
+# Docker files
+Dockerfile
+docker-compose.yml
+.dockerignore

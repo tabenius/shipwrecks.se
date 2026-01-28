@@ -11,6 +11,7 @@
     "exceljs": "^4.4.0",
     "file-type": "^21.3.0",
     "lucide-react": "^0.263.1",
+    "pg": "^8.17.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },
@@ -27,6 +28,8 @@
     "preview": "vite preview",
     "import": "node scripts/import.mjs",
     "create-user": "node scripts/create-user.mjs",
-    "verify-password": "node scripts/verify-password.mjs"
+    "verify-password": "node scripts/verify-password.mjs",
+    "migrate": "node scripts/migrate-to-postgres.mjs",
+    "server": "node server/index.js"
   }
 }
