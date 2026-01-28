@@ -30,7 +30,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import xlsx from 'xlsx';
+import ExcelJS from 'exceljs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -283,26 +283,50 @@ function parseDelimited(content, delimiter) {
 }
 
 // Parse Excel file
-function parseExcel(filePath) {
-  const workbook = xlsx.readFile(filePath);
-  const sheetName = workbook.SheetNames[0];
-  const worksheet = workbook.Sheets[sheetName];
-  
+async function parseExcel(filePath) {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.readFile(filePath);
+
+  const worksheet = workbook.worksheets[0];
+  const sheetName = worksheet.name;
+
   info(`Reading sheet: ${sheetName}`);
-  
-  const data = xlsx.utils.sheet_to_json(worksheet, {
-    raw: false,
-    defval: ''
+
+  const data = [];
+  const headers = [];
+
+  // Get headers from first row
+  worksheet.getRow(1).eachCell((cell, colNumber) => {
+    headers[colNumber] = String(cell.value || '').toLowerCase().trim();
   });
-  
-  // Normalize headers to lowercase
-  return data.map(row => {
-    const normalized = {};
-    Object.keys(row).forEach(key => {
-      normalized[key.toLowerCase()] = row[key];
+
+  // Get data rows
+  worksheet.eachRow((row, rowNumber) => {
+    if (rowNumber === 1) return; // Skip header row
+
+    const rowData = {};
+    row.eachCell((cell, colNumber) => {
+      const header = headers[colNumber];
+      if (header) {
+        // Convert cell value to string, handling various types
+        let value = '';
+        if (cell.value !== null && cell.value !== undefined) {
+          if (typeof cell.value === 'object' && cell.value.text) {
+            value = cell.value.text;
+          } else if (typeof cell.value === 'object' && cell.value.result !== undefined) {
+            value = String(cell.value.result);
+          } else {
+            value = String(cell.value);
+          }
+        }
+        rowData[header] = value;
+      }
     });
-    return normalized;
+
+    data.push(rowData);
   });
+
+  return data;
 }
 
 // Parse JSON file
@@ -319,27 +343,27 @@ function parseJSON(content) {
 }
 
 // Main import function
-function importWrecks(inputFile) {
+async function importWrecks(inputFile) {
   log('\n🚢 Shipwreck Data Import Tool\n', 'bright');
-  
+
   // Check if file exists
   if (!fs.existsSync(inputFile)) {
     error(`Input file not found: ${inputFile}`);
   }
-  
+
   const ext = path.extname(inputFile).toLowerCase();
   const fileName = path.basename(inputFile);
-  
+
   info(`Reading file: ${fileName}`);
-  
+
   let rawData;
-  
+
   // Parse based on file extension
   switch (ext) {
     case '.xlsx':
     case '.xls':
     case '.xlsm':
-      rawData = parseExcel(inputFile);
+      rawData = await parseExcel(inputFile);
       break;
       
     case '.csv': {
@@ -440,4 +464,4 @@ if (args.length === 0) {
 }
 
 const inputFile = path.resolve(args[0]);
-importWrecks(inputFile);
+await importWrecks(inputFile);
