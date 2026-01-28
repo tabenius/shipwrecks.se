@@ -232,7 +232,25 @@ const ShipwreckExplorer = () => {
   const [desktopMoreOpen, setDesktopMoreOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentUser, setCurrentUser] = useState(() => {
+    // SECURITY NOTE: localStorage is vulnerable to XSS attacks.
+    // For production, use httpOnly cookies with JWT tokens.
+    // See LOCALSTORAGE_SECURITY.md for proper implementation.
     const saved = localStorage.getItem('currentUser');
+    const lastActivity = localStorage.getItem('lastActivity');
+
+    if (saved && lastActivity) {
+      const timeSinceActivity = Date.now() - parseInt(lastActivity);
+      const SESSION_TIMEOUT = 30 * 60 * 1000; // 30 minutes
+
+      // Auto-logout after 30 minutes of inactivity
+      if (timeSinceActivity > SESSION_TIMEOUT) {
+        logger.info('Session expired due to inactivity');
+        localStorage.removeItem('currentUser');
+        localStorage.removeItem('lastActivity');
+        return null;
+      }
+    }
+
     return saved ? JSON.parse(saved) : null;
   });
   const [loginModalOpen, setLoginModalOpen] = useState(false);
@@ -244,13 +262,44 @@ const ShipwreckExplorer = () => {
   const searchInputRef = React.useRef(null);
   const mapInstanceRef = React.useRef(null);
 
-  // Persist user session
+  // Persist user session (with security sanitization)
   useEffect(() => {
     if (currentUser) {
-      localStorage.setItem('currentUser', JSON.stringify(currentUser));
+      // Sanitize user data - never store sensitive fields
+      const safeUserData = {
+        id: currentUser.id,
+        username: currentUser.username,
+        displayName: currentUser.displayName,
+        groupId: currentUser.groupId
+        // Explicitly exclude: password, passwordHash, email, tokens, etc.
+      };
+      localStorage.setItem('currentUser', JSON.stringify(safeUserData));
+      localStorage.setItem('lastActivity', Date.now().toString());
     } else {
       localStorage.removeItem('currentUser');
+      localStorage.removeItem('lastActivity');
     }
+  }, [currentUser]);
+
+  // Update last activity timestamp on user interaction
+  useEffect(() => {
+    const updateActivity = () => {
+      if (currentUser) {
+        localStorage.setItem('lastActivity', Date.now().toString());
+      }
+    };
+
+    // Track mouse movement, clicks, and key presses
+    const events = ['mousedown', 'keydown', 'scroll', 'touchstart'];
+    events.forEach(event => {
+      window.addEventListener(event, updateActivity);
+    });
+
+    return () => {
+      events.forEach(event => {
+        window.removeEventListener(event, updateActivity);
+      });
+    };
   }, [currentUser]);
 
   // Load Leaflet assets

@@ -338,25 +338,34 @@ function parseCoordinate(coord) {
   if (coord === null || coord === undefined || coord === '') {
     return null;
   }
-  
+
   // Convert to string for processing
   let coordStr = String(coord).trim();
-  
+
   // Handle empty strings
   if (!coordStr) return null;
-  
+
+  // Security: Limit input length to prevent ReDoS attacks
+  // A coordinate string should never exceed 100 characters
+  if (coordStr.length > 100) {
+    logger.warn(`Coordinate string too long (${coordStr.length} chars), possible ReDoS attempt`);
+    return null;
+  }
+
   // Remove common non-numeric characters but keep minus, decimal, and degree symbols
-  coordStr = coordStr.replace(/[^0-9.\-°′'"NSEW]/gi, ' ');
-  
+  // Limit to max 3 consecutive spaces to prevent backtracking
+  coordStr = coordStr.replace(/[^0-9.\-°′'"NSEW]/gi, ' ').replace(/\s{4,}/g, '   ');
+
   // Try simple decimal format first (most common)
   let simple = parseFloat(coordStr);
   if (!isNaN(simple)) {
     return simple;
   }
-  
+
   // Handle DMS (Degrees Minutes Seconds) format
   // Examples: 59°19'45"N, 59° 19' 45" N, 59d 19m 45s N
-  const dmsMatch = coordStr.match(/(\d+)[°d]\s*(\d+)?['′m]?\s*(\d+(?:\.\d+)?)?["″s]?\s*([NSEW])?/i);
+  // Security: Use more constrained regex to prevent backtracking
+  const dmsMatch = coordStr.match(/^(\d{1,3})[°d]\s{0,3}(\d{1,2})?['′m]?\s{0,3}(\d{1,2}(?:\.\d{1,6})?)?["″s]?\s{0,3}([NSEW])?$/i);
   if (dmsMatch) {
     const degrees = parseFloat(dmsMatch[1]) || 0;
     const minutes = parseFloat(dmsMatch[2]) || 0;
@@ -375,25 +384,27 @@ function parseCoordinate(coord) {
   
   // Handle DM (Degrees Minutes) format
   // Examples: 59°19.75'N, 59 19.75 N
-  const dmMatch = coordStr.match(/(\d+)[°d]\s*(\d+(?:\.\d+)?)?['′m]?\s*([NSEW])?/i);
+  // Security: Constrained regex with max lengths to prevent backtracking
+  const dmMatch = coordStr.match(/^(\d{1,3})[°d]\s{0,3}(\d{1,2}(?:\.\d{1,6})?)?['′m]?\s{0,3}([NSEW])?$/i);
   if (dmMatch) {
     const degrees = parseFloat(dmMatch[1]) || 0;
     const minutes = parseFloat(dmMatch[2]) || 0;
     const direction = dmMatch[3]?.toUpperCase();
-    
+
     let decimal = degrees + (minutes / 60);
-    
+
     // Apply direction
     if (direction === 'S' || direction === 'W') {
       decimal = -decimal;
     }
-    
+
     return decimal;
   }
-  
+
   // Handle decimal with direction suffix
   // Examples: 59.3293N, 59.3293 N
-  const decimalMatch = coordStr.match(/(\-?\d+\.\d+)\s*([NSEW])?/i);
+  // Security: Constrained regex with anchors and max lengths
+  const decimalMatch = coordStr.match(/^(\-?\d{1,3}\.\d{1,10})\s{0,3}([NSEW])?$/i);
   if (decimalMatch) {
     let decimal = parseFloat(decimalMatch[1]);
     const direction = decimalMatch[2]?.toUpperCase();

@@ -43,7 +43,16 @@ const CSVImporter = ({ onImportSuccess, currentTheme }) => {
       });
 
       if (!response.ok) {
-        throw new Error('Upload failed');
+        // Parse error response for specific error message
+        let errorMessage = 'Upload failed';
+        try {
+          const errorData = await response.json();
+          errorMessage = errorData.error || errorMessage;
+        } catch (e) {
+          // If JSON parsing fails, use status text
+          errorMessage = `Upload failed: ${response.status} ${response.statusText}`;
+        }
+        throw new Error(errorMessage);
       }
 
       const data = await response.json();
@@ -82,7 +91,22 @@ const CSVImporter = ({ onImportSuccess, currentTheme }) => {
       });
 
       if (!response.ok) {
-        throw new Error('Import failed');
+        // Parse error response for specific error message
+        let errorMessage = 'Server import failed';
+        try {
+          const errorData = await response.json();
+          if (errorData.error) {
+            errorMessage = errorData.error;
+            // If allowed files list is provided, show it
+            if (errorData.allowedFiles) {
+              errorMessage += `\n\nAllowed files: ${errorData.allowedFiles.join(', ')}`;
+            }
+          }
+        } catch (e) {
+          // If JSON parsing fails, use status text
+          errorMessage = `Import failed: ${response.status} ${response.statusText}`;
+        }
+        throw new Error(errorMessage);
       }
 
       const data = await response.json();
@@ -200,7 +224,7 @@ const CSVImporter = ({ onImportSuccess, currentTheme }) => {
       {error && (
         <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded flex items-start space-x-2">
           <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
-          <div className="text-sm text-red-700 dark:text-red-400">{error}</div>
+          <div className="text-sm text-red-700 dark:text-red-400 whitespace-pre-wrap">{error}</div>
         </div>
       )}
 
