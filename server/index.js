@@ -9,6 +9,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import simpleGit from 'simple-git';
 import bodyParser from 'body-parser';
+import crypto from 'crypto';
 
 // ESM dirname workaround
 const __filename = fileURLToPath(import.meta.url);
@@ -16,6 +17,23 @@ const __dirname = path.dirname(__filename);
 
 // Load environment variables
 dotenv.config();
+
+// Debug logging utility
+const DEBUG = process.env.DEBUG === 'true';
+const logger = {
+  debug: (...args) => {
+    if (DEBUG) console.log('[DEBUG]', ...args);
+  },
+  info: (...args) => {
+    console.log('[INFO]', ...args);
+  },
+  warn: (...args) => {
+    console.warn('[WARN]', ...args);
+  },
+  error: (...args) => {
+    console.error('[ERROR]', ...args);
+  }
+};
 
 // Initialize Express
 const app = express();
@@ -44,7 +62,7 @@ app.post('/api/webhook', bodyParser.raw({ type: 'application/json' }), async (re
       process.env.STRIPE_WEBHOOK_SECRET
     );
   } catch (err) {
-    console.error('Webhook signature verification failed:', err.message);
+    logger.error('Webhook signature verification failed:', err.message);
     return res.status(400).send(`Webhook Error: ${err.message}`);
   }
 
@@ -52,14 +70,14 @@ app.post('/api/webhook', bodyParser.raw({ type: 'application/json' }), async (re
   switch (event.type) {
     case 'payment_intent.succeeded':
       const paymentIntent = event.data.object;
-      console.log('PaymentIntent was successful!', paymentIntent.id);
+      logger.info('PaymentIntent was successful!', paymentIntent.id);
       // TODO: Grant access to premium features
       break;
     case 'payment_intent.payment_failed':
-      console.log('Payment failed:', event.data.object.id);
+      logger.warn('Payment failed:', event.data.object.id);
       break;
     default:
-      console.log(`Unhandled event type ${event.type}`);
+      logger.debug(`Unhandled event type ${event.type}`);
   }
 
   res.json({ received: true });
@@ -81,7 +99,7 @@ const storage = multer.diskStorage({
     }
   },
   filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    const uniqueSuffix = crypto.randomBytes(16).toString('hex');
     cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
   }
 });
@@ -136,7 +154,7 @@ app.post('/api/create-payment-intent', async (req, res) => {
       paymentIntentId: paymentIntent.id,
     });
   } catch (error) {
-    console.error('Payment intent creation error:', error);
+    logger.error('Payment intent creation error:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -160,7 +178,7 @@ app.post('/api/create-checkout-session', async (req, res) => {
 
     res.json({ sessionId: session.id, url: session.url });
   } catch (error) {
-    console.error('Checkout session creation error:', error);
+    logger.error('Checkout session creation error:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -445,7 +463,7 @@ app.post('/api/import/upload', upload.single('file'), async (req, res) => {
     });
     
   } catch (error) {
-    console.error('CSV import error:', error);
+    logger.error('CSV import error:', error);
     
     // Clean up file on error
     if (req.file) {
@@ -506,7 +524,7 @@ app.post('/api/import/server', async (req, res) => {
     });
     
   } catch (error) {
-    console.error('Server CSV import error:', error);
+    logger.error('Server CSV import error:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -540,7 +558,7 @@ app.post('/api/wrecks/save', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Save error:', error);
+    logger.error('Save error:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -561,9 +579,9 @@ app.get('/api/health', (req, res) => {
 // ============================================================================
 
 app.listen(PORT, () => {
-  console.log(`\n🚢 Shipwreck Server running on port ${PORT}`);
-  console.log(`📊 Health check: http://localhost:${PORT}/api/health`);
-  console.log(`💳 Stripe: ${process.env.STRIPE_SECRET_KEY ? 'Configured' : 'Not configured'}`);
+  logger.info(`\n🚢 Shipwreck Server running on port ${PORT}`);
+  logger.info(`📊 Health check: http://localhost:${PORT}/api/health`);
+  logger.info(`💳 Stripe: ${process.env.STRIPE_SECRET_KEY ? 'Configured' : 'Not configured'}`);
 });
 
 export default app;

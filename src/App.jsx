@@ -4,6 +4,8 @@ import initialWrecksData from './data/wrecks.json';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
 import usersData from './data/users.json';
+import logger from './utils/logger';
+import { validateImportData } from './utils/validation';
 
 const ShipwreckExplorer = () => {
   const [showSplash, setShowSplash] = useState(true);
@@ -850,22 +852,37 @@ const ShipwreckExplorer = () => {
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
+        // Parse JSON
         const importObj = JSON.parse(event.target.result);
 
+        // Validate imported data
+        const validationResult = validateImportData(importObj);
+
+        if (!validationResult.valid) {
+          logger.error('Import validation failed:', validationResult.errors);
+          const errorMsg = validationResult.errors.slice(0, 5).join('\n');
+          const remaining = validationResult.errors.length > 5 ? `\n... and ${validationResult.errors.length - 5} more errors` : '';
+          alert(`Import validation failed:\n\n${errorMsg}${remaining}\n\nPlease check your import file.`);
+          return;
+        }
+
+        const validatedData = validationResult.data;
+        logger.info('Import validation successful');
+
         // Import settings
-        if (importObj.settings) {
-          if (importObj.settings.theme) setTheme(importObj.settings.theme);
-          if (importObj.settings.language) setLanguage(importObj.settings.language);
-          if (importObj.settings.filter) setFilter(importObj.settings.filter);
-          if (importObj.settings.currentView) setCurrentView(importObj.settings.currentView);
-          if (importObj.settings.mapLayer) setMapLayer(importObj.settings.mapLayer);
-          if (importObj.settings.mapState) {
-            localStorage.setItem('mapState', JSON.stringify(importObj.settings.mapState));
+        if (validatedData.settings) {
+          if (validatedData.settings.theme) setTheme(validatedData.settings.theme);
+          if (validatedData.settings.language) setLanguage(validatedData.settings.language);
+          if (validatedData.settings.filter) setFilter(validatedData.settings.filter);
+          if (validatedData.settings.currentView) setCurrentView(validatedData.settings.currentView);
+          if (validatedData.settings.mapLayer) setMapLayer(validatedData.settings.mapLayer);
+          if (validatedData.settings.mapState) {
+            localStorage.setItem('mapState', JSON.stringify(validatedData.settings.mapState));
           }
         }
 
         // Import wrecks data
-        if (importObj.wrecks && Array.isArray(importObj.wrecks)) {
+        if (validatedData.wrecks && Array.isArray(validatedData.wrecks)) {
           const starredIds = [];
           const savedNotes = {};
           const savedEdits = {};
@@ -873,7 +890,7 @@ const ShipwreckExplorer = () => {
           const savedVisibility = {};
 
           const updatedWrecks = initialWrecksData.map(baseWreck => {
-            const importedWreck = importObj.wrecks.find(w => w.id === baseWreck.id);
+            const importedWreck = validatedData.wrecks.find(w => w.id === baseWreck.id);
             if (importedWreck) {
               if (importedWreck.starred) starredIds.push(baseWreck.id);
               if (importedWreck.userNote) savedNotes[baseWreck.id] = importedWreck.userNote;
@@ -905,9 +922,12 @@ const ShipwreckExplorer = () => {
           localStorage.setItem('wreckNoteVisibility', JSON.stringify(savedVisibility));
 
           setWrecks(updatedWrecks);
+
+          alert(`Import successful! Imported ${validatedData.wrecks.length} wreck(s).`);
         }
       } catch (err) {
-        console.error('Import failed:', err);
+        logger.error('JSON import failed:', err);
+        alert(`Import failed: ${err.message}\n\nPlease ensure the file is valid JSON.`);
       }
     };
     reader.readAsText(file);
@@ -922,14 +942,15 @@ const ShipwreckExplorer = () => {
     reader.onload = (event) => {
       try {
         const text = event.target.result;
-        console.log('=== CSV IMPORT DEBUG ===');
-        console.log('Raw text length:', text.length);
-        console.log('First 500 chars:', text.substring(0, 500));
+        logger.debug('=== CSV IMPORT DEBUG ===');
+        logger.debug('Raw text length:', text.length);
+        logger.debug('First 500 chars:', text.substring(0, 500));
 
         const lines = text.split('\n').filter(line => line.trim());
-        console.log('Number of lines:', lines.length);
+        logger.debug('Number of lines:', lines.length);
         if (lines.length < 2) {
-          console.log('ERROR: Less than 2 lines, aborting');
+          logger.error('Less than 2 lines in CSV, aborting');
+          alert('CSV file must have at least a header row and one data row.');
           return;
         }
 
@@ -938,11 +959,11 @@ const ShipwreckExplorer = () => {
         const commaCount = (firstLine.match(/,/g) || []).length;
         const semicolonCount = (firstLine.match(/;/g) || []).length;
         const delimiter = semicolonCount > commaCount ? ';' : ',';
-        console.log('Detected delimiter:', delimiter, '(commas:', commaCount, 'semicolons:', semicolonCount, ')');
+        logger.debug('Detected delimiter:', delimiter, '(commas:', commaCount, 'semicolons:', semicolonCount, ')');
 
         // Parse header
         const header = lines[0].split(delimiter).map(h => h.trim().toLowerCase().replace(/"/g, ''));
-        console.log('Parsed headers:', header);
+        logger.debug('Parsed headers:', header);
 
         // Find column indices
         const cols = {
@@ -954,7 +975,7 @@ const ShipwreckExplorer = () => {
           description: header.findIndex(h => h === 'description' || h === 'beskrivning'),
           miscellaneous: header.findIndex(h => h === 'miscellaneous' || h === 'misc' || h === 'övrigt'),
         };
-        console.log('Column indices:', cols);
+        logger.debug('Column indices:', cols);
 
         // Parse CSV value (handle quoted values)
         const parseValue = (val) => {
@@ -1041,7 +1062,7 @@ const ShipwreckExplorer = () => {
           }
           values.push(current);
 
-          console.log(`Row ${i}:`, values);
+          logger.debug(`Row ${i}:`, values);
 
           const name = cols.name >= 0 ? parseValue(values[cols.name]) : '';
           const latRaw = cols.latitude >= 0 ? parseValue(values[cols.latitude]) : '';
@@ -1051,7 +1072,7 @@ const ShipwreckExplorer = () => {
           const misc = cols.miscellaneous >= 0 ? parseValue(values[cols.miscellaneous]) : '';
           const desc = cols.description >= 0 ? parseValue(values[cols.description]) : '';
 
-          console.log(`  name="${name}" lat="${latRaw}"->${lat} lon="${lonRaw}"->${lon}`);
+          logger.debug(`  name="${name}" lat="${latRaw}"->${lat} lon="${lonRaw}"->${lon}`);
 
           // Parse depth - from depth column or from misc
           let depth = null;
@@ -1087,14 +1108,14 @@ const ShipwreckExplorer = () => {
               starred: false,
               images: [],
             };
-            console.log(`  -> Adding wreck:`, wreck);
+            logger.debug(`  -> Adding wreck:`, wreck);
             newWrecks.push(wreck);
           } else {
-            console.log(`  -> Skipping row (no name/lat/lon)`);
+            logger.debug(`  -> Skipping row (no name/lat/lon)`);
           }
         }
 
-        console.log(`Total wrecks parsed: ${newWrecks.length}`);
+        logger.debug(`Total wrecks parsed: ${newWrecks.length}`);
         if (newWrecks.length > 0) {
           if (csvImportMode === 'replace') {
             setWrecks(newWrecks);
@@ -1108,9 +1129,14 @@ const ShipwreckExplorer = () => {
             setWrecks([...wrecks, ...newWrecks]);
           }
           setCsvImportModalOpen(false);
+          alert(`CSV import successful! Imported ${newWrecks.length} wreck(s).`);
+        } else {
+          logger.warn('CSV import: No valid wrecks found');
+          alert('CSV import: No valid wrecks found in file. Please check the format.');
         }
       } catch (err) {
-        console.error('CSV import failed:', err);
+        logger.error('CSV import failed:', err);
+        alert(`CSV import failed: ${err.message}\n\nPlease check that the file is a valid CSV with the correct column headers.`);
       }
     };
     reader.readAsText(file);
