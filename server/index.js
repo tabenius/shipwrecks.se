@@ -45,10 +45,47 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
   apiVersion: '2023-10-16',
 });
 
+// CORS Configuration
+if (!process.env.ALLOWED_ORIGINS) {
+  logger.error('ALLOWED_ORIGINS environment variable is required');
+  logger.error('Example: ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173');
+  process.exit(1);
+}
+
+// Parse and validate allowed origins
+const allowedOrigins = process.env.ALLOWED_ORIGINS.split(',').map(origin => origin.trim());
+
+// Validate each origin is a valid URL
+allowedOrigins.forEach(origin => {
+  try {
+    new URL(origin);
+  } catch (err) {
+    logger.error(`Invalid origin URL: ${origin}`);
+    process.exit(1);
+  }
+});
+
+logger.info(`CORS enabled for origins: ${allowedOrigins.join(', ')}`);
+
 // Middleware
 app.use(cors({
-  origin: process.env.ALLOWED_ORIGINS?.split(',') || 'http://localhost:3000',
-  credentials: true
+  origin: (origin, callback) => {
+    // Allow requests with no origin (e.g., mobile apps, curl, Postman)
+    if (!origin) {
+      return callback(null, true);
+    }
+
+    if (allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      logger.warn(`Blocked CORS request from unauthorized origin: ${origin}`);
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  maxAge: 600 // Cache preflight for 10 minutes
 }));
 
 // Stripe webhook needs raw body for signature verification - must come before json parser

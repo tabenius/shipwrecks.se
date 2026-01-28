@@ -2,21 +2,21 @@
   {
     "id": "user-001",
     "username": "diver1",
-    "password": "demo123",
+    "passwordHash": "$2b$10$Jb/R4FZPUCsx5DJlJ8EQ9.24p6LYQ9c5zrxQH85AAWjU6nyMNElBW",
     "displayName": "Anna Lindqvist",
     "groupId": "group-sweden-divers"
   },
   {
     "id": "user-002",
     "username": "diver2",
-    "password": "demo123",
+    "passwordHash": "$2b$10$Jb/R4FZPUCsx5DJlJ8EQ9.24p6LYQ9c5zrxQH85AAWjU6nyMNElBW",
     "displayName": "Erik Johansson",
     "groupId": "group-sweden-divers"
   },
   {
     "id": "user-003",
     "username": "solo",
-    "password": "demo123",
+    "passwordHash": "$2b$10$Jb/R4FZPUCsx5DJlJ8EQ9.24p6LYQ9c5zrxQH85AAWjU6nyMNElBW",
     "displayName": "Maria Svensson",
     "groupId": "group-solo"
   }
