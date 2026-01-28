@@ -2,21 +2,11 @@
  * Payment Management System
  *
  * Handles Stripe payment tracking, premium feature grants, and audit logging.
- * For demo purposes, uses JSON files. In production, use a proper database.
+ * Uses PostgreSQL database for data persistence.
  */
 
-import fs from 'fs/promises';
-import path from 'path';
-import { fileURLToPath } from 'url';
 import crypto from 'crypto';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-// File paths
-const PAYMENTS_FILE = path.join(__dirname, '..', 'data', 'payments.json');
-const SUBSCRIPTIONS_FILE = path.join(__dirname, '..', 'data', 'subscriptions.json');
-const AUDIT_LOG_FILE = path.join(__dirname, '..', 'data', 'payment-audit.log');
+import * as paymentsRepo from './repositories/payments.js';
 
 // Payment status enum
 export const PaymentStatus = {
@@ -30,8 +20,7 @@ export const PaymentStatus = {
 // Subscription tier enum
 export const SubscriptionTier = {
   FREE: 'free',
-  PREMIUM: 'premium',
-  PREMIUM_PLUS: 'premium_plus'
+  PREMIUM: 'premium'
 };
 
 // Premium feature durations (in milliseconds)
@@ -42,113 +31,38 @@ const PREMIUM_DURATIONS = {
 };
 
 /**
- * Initialize data files if they don't exist
- */
-export async function initializePaymentData() {
-  const dataDir = path.join(__dirname, '..', 'data');
-
-  try {
-    await fs.mkdir(dataDir, { recursive: true });
-  } catch (err) {
-    // Directory might already exist
-  }
-
-  // Initialize payments file
-  try {
-    await fs.access(PAYMENTS_FILE);
-  } catch {
-    await fs.writeFile(PAYMENTS_FILE, JSON.stringify([], null, 2));
-  }
-
-  // Initialize subscriptions file
-  try {
-    await fs.access(SUBSCRIPTIONS_FILE);
-  } catch {
-    await fs.writeFile(SUBSCRIPTIONS_FILE, JSON.stringify([], null, 2));
-  }
-
-  // Initialize audit log
-  try {
-    await fs.access(AUDIT_LOG_FILE);
-  } catch {
-    await fs.writeFile(AUDIT_LOG_FILE, '');
-  }
-}
-
-/**
- * Read payments data
- */
-async function readPayments() {
-  try {
-    const data = await fs.readFile(PAYMENTS_FILE, 'utf-8');
-    return JSON.parse(data);
-  } catch (err) {
-    return [];
-  }
-}
-
-/**
- * Write payments data
- */
-async function writePayments(payments) {
-  await fs.writeFile(PAYMENTS_FILE, JSON.stringify(payments, null, 2));
-}
-
-/**
- * Read subscriptions data
- */
-async function readSubscriptions() {
-  try {
-    const data = await fs.readFile(SUBSCRIPTIONS_FILE, 'utf-8');
-    return JSON.parse(data);
-  } catch (err) {
-    return [];
-  }
-}
-
-/**
- * Write subscriptions data
- */
-async function writeSubscriptions(subscriptions) {
-  await fs.writeFile(SUBSCRIPTIONS_FILE, JSON.stringify(subscriptions, null, 2));
-}
-
-/**
- * Append to audit log
- */
-async function auditLog(action, details) {
-  const timestamp = new Date().toISOString();
-  const logEntry = `${timestamp} | ${action} | ${JSON.stringify(details)}\n`;
-  await fs.appendFile(AUDIT_LOG_FILE, logEntry);
-}
-
-/**
- * Record a new payment
+ * Record a payment
  */
 export async function recordPayment(paymentData) {
-  const payments = await readPayments();
+  const {
+    paymentIntentId,
+    userId,
+    amount,
+    currency = 'usd',
+    status,
+    customerId = null,
+    metadata = {}
+  } = paymentData;
 
-  const payment = {
-    id: paymentData.paymentIntentId,
-    userId: paymentData.userId || null,
-    amount: paymentData.amount,
-    currency: paymentData.currency || 'usd',
-    status: paymentData.status || PaymentStatus.PENDING,
-    stripePaymentIntentId: paymentData.paymentIntentId,
-    stripeCustomerId: paymentData.customerId || null,
-    metadata: paymentData.metadata || {},
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  };
+  const paymentId = `pi_${crypto.randomBytes(12).toString('hex')}`;
 
-  payments.push(payment);
-  await writePayments(payments);
+  const payment = await paymentsRepo.createPayment({
+    id: paymentId,
+    userId,
+    amount,
+    currency,
+    status,
+    stripePaymentIntentId: paymentIntentId,
+    stripeCustomerId: customerId,
+    metadata
+  });
 
-  await auditLog('PAYMENT_RECORDED', {
+  // Log to audit
+  await paymentsRepo.logAuditEvent('PAYMENT_RECORDED', {
     paymentId: payment.id,
-    userId: payment.userId,
-    amount: payment.amount,
-    status: payment.status
+    userId,
+    amount,
+    status
   });
 
   return payment;
@@ -157,177 +71,126 @@ export async function recordPayment(paymentData) {
 /**
  * Update payment status
  */
-export async function updatePaymentStatus(paymentIntentId, status, metadata = {}) {
-  const payments = await readPayments();
-  const payment = payments.find(p => p.id === paymentIntentId || p.stripePaymentIntentId === paymentIntentId);
+export async function updatePaymentStatus(paymentIntentId, newStatus) {
+  const payment = await paymentsRepo.findPaymentByStripeId(paymentIntentId);
 
   if (!payment) {
-    throw new Error(`Payment not found: ${paymentIntentId}`);
+    throw new Error(`Payment not found for Stripe ID: ${paymentIntentId}`);
   }
 
-  payment.status = status;
-  payment.metadata = { ...payment.metadata, ...metadata };
-  payment.updatedAt = new Date().toISOString();
+  const updated = await paymentsRepo.updatePaymentStatus(payment.id, newStatus);
 
-  await writePayments(payments);
-
-  await auditLog('PAYMENT_STATUS_UPDATED', {
+  // Log to audit
+  await paymentsRepo.logAuditEvent('PAYMENT_STATUS_UPDATED', {
     paymentId: payment.id,
+    userId: payment.user_id,
     oldStatus: payment.status,
-    newStatus: status,
-    metadata
+    newStatus
   });
 
-  return payment;
+  return updated;
 }
 
 /**
  * Grant premium access to a user
  */
 export async function grantPremiumAccess(userId, paymentIntentId, amount) {
-  const subscriptions = await readSubscriptions();
-
-  // Calculate expiration based on amount
+  // Determine duration based on amount
   const duration = PREMIUM_DURATIONS[amount.toString()] || PREMIUM_DURATIONS['500'];
-  const expiresAt = new Date(Date.now() + duration).toISOString();
 
   // Check if user already has a subscription
-  let subscription = subscriptions.find(s => s.userId === userId);
+  const existingSubscription = await paymentsRepo.findSubscriptionByUserId(userId);
 
-  if (subscription) {
+  let expiresAt;
+  if (existingSubscription) {
     // Extend existing subscription
-    const currentExpiry = new Date(subscription.expiresAt);
+    const currentExpiry = new Date(existingSubscription.expires_at);
     const now = new Date();
-    const baseTime = currentExpiry > now ? currentExpiry : now;
-    subscription.expiresAt = new Date(baseTime.getTime() + duration).toISOString();
-    subscription.tier = SubscriptionTier.PREMIUM;
-    subscription.updatedAt = new Date().toISOString();
-    subscription.lastPaymentId = paymentIntentId;
+
+    if (currentExpiry > now) {
+      // Not expired yet, extend from current expiry
+      expiresAt = new Date(currentExpiry.getTime() + duration);
+    } else {
+      // Expired, start from now
+      expiresAt = new Date(Date.now() + duration);
+    }
   } else {
-    // Create new subscription
-    subscription = {
-      id: `sub_${crypto.randomBytes(12).toString('hex')}`,
-      userId,
-      tier: SubscriptionTier.PREMIUM,
-      status: 'active',
-      startedAt: new Date().toISOString(),
-      expiresAt,
-      lastPaymentId: paymentIntentId,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-    subscriptions.push(subscription);
+    // New subscription
+    expiresAt = new Date(Date.now() + duration);
   }
 
-  await writeSubscriptions(subscriptions);
+  const subscriptionId = `sub_${crypto.randomBytes(12).toString('hex')}`;
 
-  await auditLog('PREMIUM_GRANTED', {
+  const payment = await paymentsRepo.findPaymentByStripeId(paymentIntentId);
+
+  const subscription = await paymentsRepo.upsertSubscription({
+    id: subscriptionId,
     userId,
-    paymentId: paymentIntentId,
+    tier: SubscriptionTier.PREMIUM,
+    status: 'active',
+    startedAt: new Date().toISOString(),
+    expiresAt: expiresAt.toISOString(),
+    lastPaymentId: payment?.id || null
+  });
+
+  // Log to audit
+  await paymentsRepo.logAuditEvent('PREMIUM_GRANTED', {
+    userId,
+    paymentId: payment?.id,
     amount,
-    expiresAt: subscription.expiresAt,
-    tier: subscription.tier
+    expiresAt: subscription.expires_at
   });
 
   return subscription;
 }
 
 /**
- * Check if user has premium access
+ * Check premium status for a user
  */
 export async function checkPremiumStatus(userId) {
-  const subscriptions = await readSubscriptions();
-  const subscription = subscriptions.find(s => s.userId === userId);
-
-  if (!subscription) {
-    return {
-      hasPremium: false,
-      tier: SubscriptionTier.FREE,
-      expiresAt: null
-    };
-  }
-
-  // Check if subscription is expired
-  const now = new Date();
-  const expiresAt = new Date(subscription.expiresAt);
-
-  if (expiresAt < now) {
-    return {
-      hasPremium: false,
-      tier: SubscriptionTier.FREE,
-      expiresAt: subscription.expiresAt,
-      expired: true
-    };
-  }
-
-  return {
-    hasPremium: true,
-    tier: subscription.tier,
-    expiresAt: subscription.expiresAt,
-    daysRemaining: Math.ceil((expiresAt - now) / (24 * 60 * 60 * 1000))
-  };
+  return await paymentsRepo.checkPremiumStatus(userId);
 }
 
 /**
  * Get payment history for a user
  */
 export async function getUserPayments(userId) {
-  const payments = await readPayments();
-  return payments.filter(p => p.userId === userId).sort((a, b) =>
-    new Date(b.createdAt) - new Date(a.createdAt)
-  );
-}
-
-/**
- * Get all subscriptions (admin only)
- */
-export async function getAllSubscriptions() {
-  return await readSubscriptions();
-}
-
-/**
- * Revoke premium access
- */
-export async function revokePremiumAccess(userId, reason) {
-  const subscriptions = await readSubscriptions();
-  const subscription = subscriptions.find(s => s.userId === userId);
-
-  if (!subscription) {
-    throw new Error(`Subscription not found for user: ${userId}`);
-  }
-
-  subscription.status = 'canceled';
-  subscription.canceledAt = new Date().toISOString();
-  subscription.cancelReason = reason;
-  subscription.updatedAt = new Date().toISOString();
-
-  await writeSubscriptions(subscriptions);
-
-  await auditLog('PREMIUM_REVOKED', {
-    userId,
-    reason,
-    subscriptionId: subscription.id
-  });
-
-  return subscription;
+  return await paymentsRepo.getPaymentHistory(userId);
 }
 
 /**
  * Handle refund
  */
-export async function handleRefund(paymentIntentId, reason) {
-  const payment = await updatePaymentStatus(paymentIntentId, PaymentStatus.REFUNDED, { reason });
+export async function handleRefund(paymentIntentId, reason = 'Refund') {
+  const payment = await paymentsRepo.findPaymentByStripeId(paymentIntentId);
 
-  if (payment.userId) {
-    await revokePremiumAccess(payment.userId, `Refund: ${reason}`);
+  if (!payment) {
+    throw new Error(`Payment not found for Stripe ID: ${paymentIntentId}`);
   }
 
-  await auditLog('REFUND_PROCESSED', {
+  // Update payment status
+  await paymentsRepo.updatePaymentStatus(payment.id, PaymentStatus.REFUNDED);
+
+  // Log refund
+  await paymentsRepo.logAuditEvent('REFUND_PROCESSED', {
     paymentId: payment.id,
-    userId: payment.userId,
+    userId: payment.user_id,
     amount: payment.amount,
     reason
   });
+
+  // Revoke premium access
+  const subscription = await paymentsRepo.findSubscriptionByUserId(payment.user_id);
+
+  if (subscription) {
+    await paymentsRepo.updateSubscriptionStatus(payment.user_id, 'canceled');
+
+    // Log premium revocation
+    await paymentsRepo.logAuditEvent('PREMIUM_REVOKED', {
+      userId: payment.user_id,
+      reason: `Refund: ${reason}`
+    });
+  }
 
   return payment;
 }
@@ -336,39 +199,21 @@ export async function handleRefund(paymentIntentId, reason) {
  * Get payment statistics
  */
 export async function getPaymentStats() {
-  const payments = await readPayments();
-  const subscriptions = await readSubscriptions();
+  const paymentStats = await paymentsRepo.getPaymentStats();
+  const subscriptionStats = await paymentsRepo.getSubscriptionStats();
 
-  const stats = {
-    totalPayments: payments.length,
-    successfulPayments: payments.filter(p => p.status === PaymentStatus.SUCCEEDED).length,
-    failedPayments: payments.filter(p => p.status === PaymentStatus.FAILED).length,
-    refundedPayments: payments.filter(p => p.status === PaymentStatus.REFUNDED).length,
-    totalRevenue: payments
-      .filter(p => p.status === PaymentStatus.SUCCEEDED)
-      .reduce((sum, p) => sum + p.amount, 0),
-    activeSubscriptions: subscriptions.filter(s => {
-      const expiresAt = new Date(s.expiresAt);
-      return expiresAt > new Date() && s.status === 'active';
-    }).length,
-    expiredSubscriptions: subscriptions.filter(s => {
-      const expiresAt = new Date(s.expiresAt);
-      return expiresAt <= new Date() || s.status === 'canceled';
-    }).length
+  return {
+    ...paymentStats,
+    ...subscriptionStats
   };
-
-  return stats;
 }
 
 export default {
-  initializePaymentData,
   recordPayment,
   updatePaymentStatus,
   grantPremiumAccess,
   checkPremiumStatus,
   getUserPayments,
-  getAllSubscriptions,
-  revokePremiumAccess,
   handleRefund,
   getPaymentStats,
   PaymentStatus,

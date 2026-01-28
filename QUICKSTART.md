@@ -29,6 +29,10 @@ Edit `.env` and set your environment variables:
 
 ```env
 # Database Configuration
+# Full connection URL (recommended)
+DATABASE_URL=postgresql://shipwrecks:your_secure_password_here@localhost:5432/shipwrecks
+
+# Or individual components (alternative to DATABASE_URL)
 POSTGRES_USER=shipwrecks
 POSTGRES_PASSWORD=your_secure_password_here
 POSTGRES_DB=shipwrecks

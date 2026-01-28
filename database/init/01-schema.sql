@@ -95,11 +95,7 @@ CREATE TABLE payment_audit (
     action VARCHAR(100) NOT NULL,
     user_id VARCHAR(255),
     payment_id VARCHAR(255),
-    details JSONB,
-
-    INDEX idx_payment_audit_timestamp (timestamp),
-    INDEX idx_payment_audit_user_id (user_id),
-    INDEX idx_payment_audit_action (action)
+    details JSONB
 );
 
 -- Indexes for performance
@@ -115,6 +111,9 @@ CREATE INDEX idx_payments_stripe_id ON payments(stripe_payment_intent_id);
 CREATE INDEX idx_subscriptions_user_id ON subscriptions(user_id);
 CREATE INDEX idx_subscriptions_expires_at ON subscriptions(expires_at);
 CREATE INDEX idx_subscriptions_status ON subscriptions(status);
+CREATE INDEX idx_payment_audit_timestamp ON payment_audit(timestamp);
+CREATE INDEX idx_payment_audit_user_id ON payment_audit(user_id);
+CREATE INDEX idx_payment_audit_action ON payment_audit(action);
 
 -- Updated_at trigger function
 CREATE OR REPLACE FUNCTION update_updated_at_column()

@@ -11,8 +11,17 @@ import simpleGit from 'simple-git';
 import bodyParser from 'body-parser';
 import crypto from 'crypto';
 import { fileTypeFromFile } from 'file-type';
+import { parseGPX, generateGPX, validateGPX } from './gpx.js';
+
+// Database imports
+import { query as dbQuery, closePool } from './database.js';
+import * as usersRepo from './repositories/users.js';
+import * as groupsRepo from './repositories/groups.js';
+import * as wrecksRepo from './repositories/wrecks.js';
+import * as paymentsRepo from './repositories/payments.js';
+
+// Payment functions (now using PostgreSQL)
 import {
-  initializePaymentData,
   recordPayment,
   updatePaymentStatus,
   grantPremiumAccess,
@@ -22,7 +31,6 @@ import {
   getPaymentStats,
   PaymentStatus
 } from './payments.js';
-import { parseGPX, generateGPX, validateGPX } from './gpx.js';
 
 // ESM dirname workaround
 const __filename = fileURLToPath(import.meta.url);
@@ -30,9 +38,6 @@ const __dirname = path.dirname(__filename);
 
 // Load environment variables
 dotenv.config();
-
-// Initialize payment data
-await initializePaymentData();
 
 // Debug logging utility
 const DEBUG = process.env.DEBUG === 'true';
@@ -919,31 +924,54 @@ app.post('/api/export/gpx', async (req, res) => {
 // ============================================================================
 
 // Save wrecks and commit to Git
+// Get all wrecks
+app.get('/api/wrecks', async (req, res) => {
+  try {
+    const { userId, groupId, includePrivate } = req.query;
+
+    const wrecks = await wrecksRepo.findAll({
+      userId,
+      groupId,
+      includePrivate: includePrivate === 'true'
+    });
+
+    res.json({ wrecks });
+  } catch (error) {
+    logger.error('Get wrecks error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Save wrecks (bulk upsert)
 app.post('/api/wrecks/save', async (req, res) => {
   try {
-    const { wrecks, commitMessage = 'Update wrecks data' } = req.body;
-    
+    const { wrecks, userId, groupId } = req.body;
+
     if (!Array.isArray(wrecks)) {
       return res.status(400).json({ error: 'Wrecks must be an array' });
     }
-    
-    // Path to wrecks.json
-    const wrecksPath = path.join(__dirname, '..', 'src', 'data', 'wrecks.json');
-    
-    // Write to file
-    await fs.writeFile(
-      wrecksPath,
-      JSON.stringify(wrecks, null, 2),
-      'utf-8'
-    );
-    
+
+    // Delete all existing wrecks and insert new ones
+    // This maintains the "replace all" behavior of the original implementation
+    await wrecksRepo.deleteAll();
+
+    // Add user/group info to each wreck if provided
+    const wrecksWithUser = wrecks.map(wreck => ({
+      ...wreck,
+      userId: userId || wreck.userId || null,
+      groupId: groupId || wreck.groupId || null
+    }));
+
+    const savedWrecks = await wrecksRepo.createMany(wrecksWithUser);
+
     res.json({
-	  success: true,
-	  message: 'Wrecks saved',
+      success: true,
+      message: `Saved ${savedWrecks.length} wrecks`,
+      count: savedWrecks.length
     });
 
   } catch (error) {
-    logger.error('Save error:', error);
+    logger.error('Save wrecks error:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -963,10 +991,32 @@ app.get('/api/health', (req, res) => {
 // START SERVER
 // ============================================================================
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   logger.info(`\n🚢 Shipwreck Server running on port ${PORT}`);
   logger.info(`📊 Health check: http://localhost:${PORT}/api/health`);
   logger.info(`💳 Stripe: ${process.env.STRIPE_SECRET_KEY ? 'Configured' : 'Not configured'}`);
+  logger.info(`🗄️  Database: PostgreSQL`);
+});
+
+// Graceful shutdown
+process.on('SIGTERM', async () => {
+  logger.info('SIGTERM signal received: closing HTTP server');
+  server.close(async () => {
+    logger.info('HTTP server closed');
+    await closePool();
+    logger.info('Database pool closed');
+    process.exit(0);
+  });
+});
+
+process.on('SIGINT', async () => {
+  logger.info('SIGINT signal received: closing HTTP server');
+  server.close(async () => {
+    logger.info('HTTP server closed');
+    await closePool();
+    logger.info('Database pool closed');
+    process.exit(0);
+  });
 });
 
 export default app;
