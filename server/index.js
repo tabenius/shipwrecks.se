@@ -19,6 +19,8 @@ import * as usersRepo from './repositories/users.js';
 import * as groupsRepo from './repositories/groups.js';
 import * as wrecksRepo from './repositories/wrecks.js';
 import * as paymentsRepo from './repositories/payments.js';
+import * as routesRepo from './repositories/routes.js';
+import * as weatherService from './services/weather.js';
 
 // Payment functions (now using PostgreSQL)
 import {
@@ -258,19 +260,19 @@ const upload = multer({
     const ext = path.extname(file.originalname).toLowerCase();
 
     if (!allowedExtensions.includes(ext)) {
-      return cb(new Error('Only CSV, TSV, TXT, and GPX files are allowed'));
+      return cb(new Error(`FILE_EXTENSION_NOT_ALLOWED: Only ${allowedExtensions.join(', ')} files allowed. Your file: ${ext}`));
     }
 
     // Check MIME type
     if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
       logger.warn(`Rejected file with MIME type: ${file.mimetype}`);
-      return cb(new Error(`Invalid file type. Expected CSV/TSV/TXT, got: ${file.mimetype}`));
+      return cb(new Error(`MIME_TYPE_NOT_ALLOWED: Expected CSV/TSV/GPX, got ${file.mimetype}. Ensure file is saved in correct format.`));
     }
 
     // Check filename for suspicious patterns
     const filename = path.basename(file.originalname);
     if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
-      return cb(new Error('Invalid filename'));
+      return cb(new Error('INVALID_FILENAME: Filename contains invalid characters'));
     }
 
     cb(null, true);
@@ -651,13 +653,24 @@ function parseYear(yearInput) {
 app.post('/api/import/upload', upload.single('file'), async (req, res) => {
   try {
     if (!req.file) {
-      return res.status(400).json({ error: 'No file uploaded' });
+      return res.status(400).json({
+        error: 'No file uploaded',
+        code: 'NO_FILE',
+        help: 'Please select a CSV or TSV file'
+      });
     }
 
+    const MAX_FILE_SIZE = parseInt(process.env.MAX_FILE_SIZE) || 10 * 1024 * 1024;
+
     // Validate file size wasn't exceeded
-    if (req.file.size > (parseInt(process.env.MAX_FILE_SIZE) || 10 * 1024 * 1024)) {
+    if (req.file.size > MAX_FILE_SIZE) {
       await fs.unlink(req.file.path);
-      return res.status(400).json({ error: 'File size exceeds maximum allowed size' });
+      return res.status(400).json({
+        error: 'File size exceeds maximum',
+        code: 'FILE_TOO_LARGE',
+        maxSize: '10MB',
+        actualSize: `${(req.file.size / (1024 * 1024)).toFixed(2)}MB`
+      });
     }
 
     // Perform magic number detection
@@ -674,15 +687,39 @@ app.post('/api/import/upload', upload.single('file'), async (req, res) => {
         logger.warn(`Rejected file with detected type: ${fileType.mime}`);
         await fs.unlink(req.file.path);
         return res.status(400).json({
-          error: `File content does not match expected type. Detected: ${fileType.mime}`
+          error: 'File content does not match expected type',
+          code: 'MIME_MISMATCH',
+          expected: 'CSV or TSV text file',
+          detected: fileType.mime,
+          help: 'Ensure file is saved as CSV/TSV'
         });
       }
     }
 
     const delimiter = req.body.delimiter || (req.file.originalname.endsWith('.tsv') ? '\t' : ',');
 
-    // Parse CSV
-    const records = await parseCSV(req.file.path, delimiter);
+    // Parse CSV with error handling
+    let records;
+    try {
+      records = await parseCSV(req.file.path, delimiter);
+
+      if (records.length === 0) {
+        await fs.unlink(req.file.path);
+        return res.status(400).json({
+          error: 'No data found',
+          code: 'EMPTY_FILE',
+          help: 'File must contain at least one row of data'
+        });
+      }
+    } catch (parseError) {
+      await fs.unlink(req.file.path);
+      return res.status(400).json({
+        error: 'Failed to parse CSV',
+        code: 'PARSE_ERROR',
+        message: parseError.message,
+        help: 'Check file is properly formatted CSV/TSV with correct delimiters'
+      });
+    }
     
     // Validate records
     const validWrecks = [];
@@ -824,7 +861,10 @@ app.post('/api/import/server', async (req, res) => {
 app.post('/api/import/gpx', upload.single('file'), async (req, res) => {
   try {
     if (!req.file) {
-      return res.status(400).json({ error: 'No file uploaded' });
+      return res.status(400).json({
+        error: 'No file uploaded',
+        code: 'NO_FILE'
+      });
     }
 
     // Read GPX file
@@ -836,7 +876,9 @@ app.post('/api/import/gpx', upload.single('file'), async (req, res) => {
       await fs.unlink(req.file.path);
       return res.status(400).json({
         error: 'Invalid GPX file',
-        details: validation.errors
+        code: 'INVALID_GPX',
+        details: validation.errors,
+        help: 'Ensure your GPX file is valid GPX 1.1 format'
       });
     }
 
@@ -847,7 +889,10 @@ app.post('/api/import/gpx', upload.single('file'), async (req, res) => {
     await fs.unlink(req.file.path);
 
     if (waypoints.length === 0) {
-      return res.status(400).json({ error: 'No valid waypoints found in GPX file' });
+      return res.status(400).json({
+        error: 'No valid waypoints found',
+        code: 'NO_WAYPOINTS'
+      });
     }
 
     // Convert waypoints to wreck format
@@ -920,6 +965,208 @@ app.post('/api/export/gpx', async (req, res) => {
 });
 
 // ============================================================================
+// ROUTE PLANNING API
+// ============================================================================
+
+// Helper function to calculate distance between two coordinates (Haversine formula)
+function calculateRouteDistance(wrecks) {
+  if (!wrecks || wrecks.length < 2) return 0;
+
+  const toRadians = (degrees) => degrees * Math.PI / 180;
+
+  let totalDistance = 0;
+  for (let i = 0; i < wrecks.length - 1; i++) {
+    const lat1 = toRadians(wrecks[i].latitude);
+    const lon1 = toRadians(wrecks[i].longitude);
+    const lat2 = toRadians(wrecks[i + 1].latitude);
+    const lon2 = toRadians(wrecks[i + 1].longitude);
+
+    const dLat = lat2 - lat1;
+    const dLon = lon2 - lon1;
+
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(lat1) * Math.cos(lat2) *
+              Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    const distance = 6371 * c; // Earth radius in km
+
+    totalDistance += distance;
+  }
+
+  return Math.round(totalDistance * 100) / 100; // Round to 2 decimals
+}
+
+// Create a new route
+app.post('/api/routes', async (req, res) => {
+  try {
+    const { name, wreckIds, userId, notes } = req.body;
+
+    if (!name || !wreckIds || !Array.isArray(wreckIds) || wreckIds.length === 0) {
+      return res.status(400).json({ error: 'Name and wreckIds array are required' });
+    }
+
+    if (!userId) {
+      return res.status(400).json({ error: 'User ID is required' });
+    }
+
+    // Fetch wreck details
+    const wrecks = await Promise.all(
+      wreckIds.map(id => wrecksRepo.findById(id))
+    );
+
+    // Filter out null results (wrecks that don't exist)
+    const validWrecks = wrecks.filter(w => w !== null);
+
+    if (validWrecks.length === 0) {
+      return res.status(400).json({ error: 'No valid wrecks found' });
+    }
+
+    // Calculate total distance
+    const totalDistance = calculateRouteDistance(validWrecks);
+
+    // Create route
+    const routeId = crypto.randomUUID();
+    const route = await routesRepo.createRoute({
+      id: routeId,
+      userId,
+      name,
+      wreckIds: validWrecks.map(w => w.id),
+      totalDistance,
+      notes: notes || null
+    });
+
+    res.json({
+      success: true,
+      route: {
+        ...route,
+        wreck_ids: JSON.parse(route.wreck_ids)
+      }
+    });
+
+  } catch (error) {
+    logger.error('Route creation error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get all routes for a user
+app.get('/api/routes/user/:userId', async (req, res) => {
+  try {
+    const routes = await routesRepo.getUserRoutes(req.params.userId);
+
+    // Parse wreck_ids JSON
+    const parsedRoutes = routes.map(route => ({
+      ...route,
+      wreck_ids: JSON.parse(route.wreck_ids)
+    }));
+
+    res.json({ routes: parsedRoutes });
+  } catch (error) {
+    logger.error('Get routes error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get a specific route with wreck details
+app.get('/api/routes/:routeId', async (req, res) => {
+  try {
+    const route = await routesRepo.findByIdWithWrecks(req.params.routeId);
+
+    if (!route) {
+      return res.status(404).json({ error: 'Route not found' });
+    }
+
+    res.json({ route });
+  } catch (error) {
+    logger.error('Get route error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Update a route
+app.put('/api/routes/:routeId', async (req, res) => {
+  try {
+    const { name, wreckIds, notes } = req.body;
+
+    // If wreckIds changed, recalculate distance
+    let totalDistance;
+    if (wreckIds && Array.isArray(wreckIds)) {
+      const wrecks = await Promise.all(
+        wreckIds.map(id => wrecksRepo.findById(id))
+      );
+      const validWrecks = wrecks.filter(w => w !== null);
+      totalDistance = calculateRouteDistance(validWrecks);
+    }
+
+    const route = await routesRepo.updateRoute(req.params.routeId, {
+      name,
+      wreckIds,
+      totalDistance,
+      notes
+    });
+
+    if (!route) {
+      return res.status(404).json({ error: 'Route not found' });
+    }
+
+    res.json({
+      success: true,
+      route: {
+        ...route,
+        wreck_ids: JSON.parse(route.wreck_ids)
+      }
+    });
+  } catch (error) {
+    logger.error('Route update error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Delete a route
+app.delete('/api/routes/:routeId', async (req, res) => {
+  try {
+    const deleted = await routesRepo.deleteRoute(req.params.routeId);
+
+    if (!deleted) {
+      return res.status(404).json({ error: 'Route not found' });
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    logger.error('Route deletion error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Export route as GPX
+app.post('/api/routes/:routeId/export-gpx', async (req, res) => {
+  try {
+    const route = await routesRepo.findByIdWithWrecks(req.params.routeId);
+
+    if (!route) {
+      return res.status(404).json({ error: 'Route not found' });
+    }
+
+    // Generate GPX from route wrecks
+    const gpxContent = generateGPX(route.wrecks, {
+      name: route.name,
+      description: route.notes || `Dive route with ${route.wrecks.length} waypoints`
+    });
+
+    // Set response headers for file download
+    const filename = `${route.name.replace(/[^a-z0-9]/gi, '_')}.gpx`;
+    res.setHeader('Content-Type', 'application/gpx+xml');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+
+    res.send(gpxContent);
+
+  } catch (error) {
+    logger.error('Route GPX export error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============================================================================
 // GIT ROUTES
 // ============================================================================
 
@@ -938,6 +1185,73 @@ app.get('/api/wrecks', async (req, res) => {
     res.json({ wrecks });
   } catch (error) {
     logger.error('Get wrecks error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Update external resources for a wreck
+app.put('/api/wrecks/:id/external-resources', async (req, res) => {
+  try {
+    const { externalImages, documentationLinks } = req.body;
+
+    // Validate URLs
+    const validateUrl = (urlString) => {
+      try {
+        new URL(urlString);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    // Validate external images
+    if (externalImages) {
+      if (!Array.isArray(externalImages)) {
+        return res.status(400).json({ error: 'externalImages must be an array' });
+      }
+
+      for (const img of externalImages) {
+        if (!img.url || !validateUrl(img.url)) {
+          return res.status(400).json({
+            error: 'Invalid URL in external images',
+            code: 'INVALID_URL'
+          });
+        }
+      }
+    }
+
+    // Validate documentation links
+    if (documentationLinks) {
+      if (!Array.isArray(documentationLinks)) {
+        return res.status(400).json({ error: 'documentationLinks must be an array' });
+      }
+
+      for (const link of documentationLinks) {
+        if (!link.url || !validateUrl(link.url)) {
+          return res.status(400).json({
+            error: 'Invalid URL in documentation links',
+            code: 'INVALID_URL'
+          });
+        }
+      }
+    }
+
+    const updatedWreck = await wrecksRepo.updateExternalResources(req.params.id, {
+      externalImages,
+      documentationLinks
+    });
+
+    if (!updatedWreck) {
+      return res.status(404).json({ error: 'Wreck not found' });
+    }
+
+    res.json({
+      success: true,
+      wreck: updatedWreck
+    });
+
+  } catch (error) {
+    logger.error('Update external resources error:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -975,6 +1289,109 @@ app.post('/api/wrecks/save', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+// ============================================================================
+// WEATHER & TIDE API
+// ============================================================================
+
+// Get weather for a wreck
+app.get('/api/weather/:wreckId', async (req, res) => {
+  try {
+    const wreck = await wrecksRepo.findById(req.params.wreckId);
+
+    if (!wreck) {
+      return res.status(404).json({ error: 'Wreck not found' });
+    }
+
+    const weather = await weatherService.getWeatherForLocation(
+      wreck.latitude,
+      wreck.longitude
+    );
+
+    res.json({ weather });
+  } catch (error) {
+    logger.error('Weather API error:', error);
+    res.status(500).json({
+      error: 'Failed to fetch weather data',
+      message: error.message
+    });
+  }
+});
+
+// Get weather for specific coordinates
+app.get('/api/weather/coords/:lat/:lon', async (req, res) => {
+  try {
+    const lat = parseFloat(req.params.lat);
+    const lon = parseFloat(req.params.lon);
+
+    if (isNaN(lat) || isNaN(lon)) {
+      return res.status(400).json({ error: 'Invalid coordinates' });
+    }
+
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+      return res.status(400).json({ error: 'Coordinates out of range' });
+    }
+
+    const weather = await weatherService.getWeatherForLocation(lat, lon);
+    res.json({ weather });
+  } catch (error) {
+    logger.error('Weather API error:', error);
+    res.status(500).json({
+      error: 'Failed to fetch weather data',
+      message: error.message
+    });
+  }
+});
+
+// Get tide information for a wreck
+app.get('/api/tide/:wreckId', async (req, res) => {
+  try {
+    const wreck = await wrecksRepo.findById(req.params.wreckId);
+
+    if (!wreck) {
+      return res.status(404).json({ error: 'Wreck not found' });
+    }
+
+    const tide = await weatherService.getTideForLocation(
+      wreck.latitude,
+      wreck.longitude
+    );
+
+    res.json({ tide });
+  } catch (error) {
+    logger.error('Tide API error:', error);
+    res.status(500).json({
+      error: 'Failed to fetch tide data',
+      message: error.message
+    });
+  }
+});
+
+// Get tide information for specific coordinates
+app.get('/api/tide/coords/:lat/:lon', async (req, res) => {
+  try {
+    const lat = parseFloat(req.params.lat);
+    const lon = parseFloat(req.params.lon);
+
+    if (isNaN(lat) || isNaN(lon)) {
+      return res.status(400).json({ error: 'Invalid coordinates' });
+    }
+
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+      return res.status(400).json({ error: 'Coordinates out of range' });
+    }
+
+    const tide = await weatherService.getTideForLocation(lat, lon);
+    res.json({ tide });
+  } catch (error) {
+    logger.error('Tide API error:', error);
+    res.status(500).json({
+      error: 'Failed to fetch tide data',
+      message: error.message
+    });
+  }
+});
+
 // ============================================================================
 // HEALTH CHECK
 // ============================================================================
@@ -984,6 +1401,56 @@ app.get('/api/health', (req, res) => {
     status: 'ok',
     timestamp: new Date().toISOString(),
     stripe: !!process.env.STRIPE_SECRET_KEY,
+  });
+});
+
+// ============================================================================
+// ERROR HANDLING MIDDLEWARE
+// ============================================================================
+
+// Multer error handler
+app.use((error, req, res, next) => {
+  if (error instanceof multer.MulterError) {
+    if (error.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({
+        error: 'File too large',
+        code: 'FILE_TOO_LARGE',
+        maxSize: '10MB',
+        help: 'Please reduce file size or split into multiple files'
+      });
+    }
+    if (error.code === 'LIMIT_FILE_COUNT') {
+      return res.status(400).json({
+        error: 'Too many files',
+        code: 'TOO_MANY_FILES',
+        help: 'Upload one file at a time'
+      });
+    }
+    return res.status(400).json({
+      error: error.message,
+      code: error.code
+    });
+  }
+
+  // Parse custom error messages with codes
+  if (error.message && error.message.includes(':')) {
+    const [code, message] = error.message.split(':');
+    return res.status(400).json({
+      error: message.trim(),
+      code: code.trim()
+    });
+  }
+
+  // Pass to next error handler if not a Multer error
+  next(error);
+});
+
+// General error handler
+app.use((error, req, res, next) => {
+  logger.error('Unhandled error:', error);
+  res.status(500).json({
+    error: 'Internal server error',
+    code: 'INTERNAL_ERROR'
   });
 });
 

@@ -1,0 +1,202 @@
+/* Print stylesheet for Swedish Shipwreck Explorer */
+/* Optimized for clean PDF export of wreck details */
+
+@media print {
+  /* Hide unnecessary elements */
+  .header,
+  header,
+  nav,
+  button,
+  .map-container,
+  [class*="button"],
+  [class*="btn"],
+  input[type="file"],
+  .sidebar-buttons,
+  .edit-button,
+  .close-button {
+    display: none !important;
+  }
+
+  /* Show only sidebar content */
+  .sidebar,
+  [class*="sidebar"] {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    border: none !important;
+    padding: 20pt !important;
+    margin: 0 !important;
+    background: white !important;
+  }
+
+  /* Reset body and root */
+  body,
+  html,
+  #root {
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: white !important;
+    color: black !important;
+  }
+
+  /* Typography for print */
+  body {
+    font-size: 12pt;
+    line-height: 1.5;
+    font-family: Georgia, serif;
+  }
+
+  h1,
+  h2,
+  h3 {
+    page-break-after: avoid;
+    font-weight: bold;
+  }
+
+  h1 {
+    font-size: 24pt;
+    margin-bottom: 12pt;
+  }
+
+  h2 {
+    font-size: 18pt;
+    margin-bottom: 10pt;
+  }
+
+  h3 {
+    font-size: 14pt;
+    margin-bottom: 8pt;
+  }
+
+  p {
+    font-size: 12pt;
+    margin-bottom: 6pt;
+  }
+
+  /* Labels and secondary text */
+  [class*="text-xs"],
+  [class*="textSecondary"] {
+    font-size: 10pt !important;
+    color: #666 !important;
+  }
+
+  /* Images */
+  img {
+    max-width: 100%;
+    height: auto;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* Image grid for print */
+  [class*="grid"] {
+    display: block !important;
+  }
+
+  [class*="grid"] > * {
+    margin-bottom: 10pt;
+  }
+
+  /* Prevent orphans and widows */
+  p,
+  div {
+    orphans: 3;
+    widows: 3;
+  }
+
+  /* Sections */
+  .space-y-4 > *,
+  [class*="space-y"] > * {
+    margin-bottom: 12pt !important;
+  }
+
+  /* Coordinates and data fields */
+  [class*="coordinates"],
+  [class*="depth"],
+  [class*="year"] {
+    font-family: "Courier New", monospace;
+  }
+
+  /* Certification badges */
+  [class*="rounded-full"] {
+    border: 1px solid currentColor;
+    padding: 4pt 8pt;
+    display: inline-block;
+  }
+
+  /* Remove background colors (use borders instead) */
+  * {
+    background: white !important;
+  }
+
+  /* Borders for structure */
+  div[class*="border-l"],
+  div[class*="border"] {
+    border: 1px solid #ddd !important;
+    padding: 10pt !important;
+  }
+
+  /* Notes section */
+  [class*="notes"] {
+    border: 1px solid #ddd;
+    padding: 10pt;
+    margin: 10pt 0;
+  }
+
+  /* Force black text */
+  * {
+    color: black !important;
+  }
+
+  /* Except for labels which can be gray */
+  [class*="text-xs"],
+  [class*="textSecondary"],
+  label {
+    color: #666 !important;
+  }
+
+  /* Page breaks */
+  .page-break {
+    page-break-after: always;
+  }
+
+  /* Avoid breaking inside these elements */
+  .wreck-detail-section,
+  [class*="space-y"] > div {
+    page-break-inside: avoid;
+  }
+
+  /* Print URL after links */
+  a[href]:after {
+    content: " (" attr(href) ")";
+    font-size: 10pt;
+    color: #666;
+  }
+
+  /* Header for print */
+  @page {
+    margin: 1.5cm;
+  }
+
+  /* Add print header */
+  body::before {
+    content: "Swedish Shipwreck Explorer - Wreck Report";
+    display: block;
+    font-size: 18pt;
+    font-weight: bold;
+    margin-bottom: 20pt;
+    padding-bottom: 10pt;
+    border-bottom: 2px solid #000;
+  }
+
+  /* Add page number */
+  @page {
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+    }
+  }
+}

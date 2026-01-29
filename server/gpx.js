@@ -202,24 +202,57 @@ function escapeXml(str) {
 export function validateGPX(content) {
   const errors = [];
 
-  // Check for GPX root element
+  // Check XML declaration
+  if (!content.trim().startsWith('<?xml')) {
+    errors.push('Missing XML declaration');
+  }
+
+  // Check GPX root with namespace
   if (!/<gpx[\s>]/.test(content)) {
     errors.push('Missing GPX root element');
   }
 
-  // Check for at least one waypoint
-  if (!/<wpt\s/.test(content)) {
-    errors.push('No waypoints found in GPX file');
+  if (!content.includes('xmlns="http://www.topografix.com/GPX/1/1"')) {
+    errors.push('Missing or incorrect GPX namespace (must be GPX 1.1)');
   }
 
-  // Check for valid XML structure
-  if (!content.includes('<?xml')) {
-    errors.push('Missing XML declaration');
+  // Validate waypoints or tracks exist
+  if (!/<wpt\s/.test(content) && !/<trk\s/.test(content)) {
+    errors.push('No waypoints or tracks found');
+  }
+
+  // Validate coordinate ranges
+  const wptRegex = /<wpt\s+lat="([^"]+)"\s+lon="([^"]+)"/g;
+  let match, wptCount = 0;
+  while ((match = wptRegex.exec(content)) !== null) {
+    wptCount++;
+    const lat = parseFloat(match[1]);
+    const lon = parseFloat(match[2]);
+
+    if (isNaN(lat) || lat < -90 || lat > 90) {
+      errors.push(`Invalid latitude at waypoint ${wptCount}: ${match[1]} (must be -90 to 90)`);
+    }
+    if (isNaN(lon) || lon < -180 || lon > 180) {
+      errors.push(`Invalid longitude at waypoint ${wptCount}: ${match[2]} (must be -180 to 180)`);
+    }
+  }
+
+  // Check balanced tags
+  const openTags = (content.match(/<wpt/g) || []).length;
+  const closeTags = (content.match(/<\/wpt>/g) || []).length;
+  if (openTags !== closeTags) {
+    errors.push(`Unbalanced wpt tags: ${openTags} opening, ${closeTags} closing`);
+  }
+
+  // Check closing GPX tag
+  if (!content.includes('</gpx>')) {
+    errors.push('Missing closing </gpx> tag');
   }
 
   return {
     valid: errors.length === 0,
-    errors
+    errors,
+    waypoints: wptCount
   };
 }
 

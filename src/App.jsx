@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, Upload as UploadIcon, LogIn, LogOut, Eye, Users, Lock, Trash2, MoreVertical, Settings } from 'lucide-react';
+import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, Upload as UploadIcon, LogIn, LogOut, Eye, Users, Lock, Trash2, MoreVertical, Settings, Printer } from 'lucide-react';
 import initialWrecksData from './data/wrecks.json';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
@@ -12,6 +12,17 @@ const ShipwreckExplorer = () => {
   const [currentView, setCurrentView] = useState(() => localStorage.getItem('currentView') || 'map');
   const [selectedWreck, setSelectedWreck] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [weatherData, setWeatherData] = useState(null);
+  const [tideData, setTideData] = useState(null);
+  const [weatherLoading, setWeatherLoading] = useState(false);
+  const [tideLoading, setTideLoading] = useState(false);
+  const [routePlanningMode, setRoutePlanningMode] = useState(false);
+  const [selectedRouteWrecks, setSelectedRouteWrecks] = useState([]);
+  const [routeName, setRouteName] = useState('');
+  const [showAddExternalImage, setShowAddExternalImage] = useState(false);
+  const [showAddDocLink, setShowAddDocLink] = useState(false);
+  const [newExternalImage, setNewExternalImage] = useState({ url: '', title: '', source: '' });
+  const [newDocLink, setNewDocLink] = useState({ url: '', title: '', type: 'article' });
   const [filter, setFilter] = useState(() => localStorage.getItem('filter') || 'all');
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('theme');
@@ -108,6 +119,44 @@ const ShipwreckExplorer = () => {
       group: 'Group',
       private: 'Private',
       loggedInAs: 'Logged in as',
+      certificationRequired: 'Certification Required',
+      openWater: 'Open Water',
+      advanced: 'Advanced',
+      deep: 'Deep Diver',
+      technical: 'Technical Diver',
+      print: 'Print',
+      printWreckDetails: 'Print Wreck Details',
+      currentWeather: 'Current Weather',
+      temperature: 'Temperature',
+      windSpeed: 'Wind Speed',
+      visibility: 'Visibility',
+      weatherUnavailable: 'Weather data unavailable',
+      tideInfo: 'Tide Information',
+      waterLevel: 'Water Level',
+      routePlanning: 'Route Planning',
+      addToRoute: 'Add to Route',
+      removeFromRoute: 'Remove from Route',
+      totalDistance: 'Total Distance',
+      optimizeRoute: 'Optimize Route',
+      saveRoute: 'Save Route',
+      exportRouteGPX: 'Export as GPX',
+      routeName: 'Route Name',
+      clearRoute: 'Clear Route',
+      routeSaved: 'Route saved successfully',
+      externalImages: 'External Images',
+      addExternalImage: 'Add External Image',
+      imageUrl: 'Image URL',
+      imageTitle: 'Title',
+      imageSource: 'Source',
+      documentation: 'Documentation',
+      addDocLink: 'Add Documentation Link',
+      linkUrl: 'Link URL',
+      linkTitle: 'Title',
+      linkType: 'Type',
+      article: 'Article',
+      video: 'Video',
+      website: 'Website',
+      add: 'Add',
     },
     sv: {
       title: 'Svenska Vrakutforskaren',
@@ -187,6 +236,44 @@ const ShipwreckExplorer = () => {
       group: 'Grupp',
       private: 'Privat',
       loggedInAs: 'Inloggad som',
+      certificationRequired: 'Certifiering Krävs',
+      openWater: 'Open Water',
+      advanced: 'Advanced',
+      deep: 'Deep Diver',
+      technical: 'Teknisk Dykare',
+      print: 'Skriv ut',
+      printWreckDetails: 'Skriv ut Vrakinformation',
+      currentWeather: 'Aktuellt Väder',
+      temperature: 'Temperatur',
+      windSpeed: 'Vindhastighet',
+      visibility: 'Sikt',
+      weatherUnavailable: 'Väderdata ej tillgänglig',
+      tideInfo: 'Tidvattnesinformation',
+      waterLevel: 'Vattennivå',
+      routePlanning: 'Ruttplanering',
+      addToRoute: 'Lägg till i rutt',
+      removeFromRoute: 'Ta bort från rutt',
+      totalDistance: 'Total Distans',
+      optimizeRoute: 'Optimera Rutt',
+      saveRoute: 'Spara Rutt',
+      exportRouteGPX: 'Exportera som GPX',
+      routeName: 'Ruttnamn',
+      clearRoute: 'Rensa Rutt',
+      routeSaved: 'Rutt sparad',
+      externalImages: 'Externa Bilder',
+      addExternalImage: 'Lägg till Extern Bild',
+      imageUrl: 'Bild-URL',
+      imageTitle: 'Titel',
+      imageSource: 'Källa',
+      documentation: 'Dokumentation',
+      addDocLink: 'Lägg till Dokumentationslänk',
+      linkUrl: 'Länk-URL',
+      linkTitle: 'Titel',
+      linkType: 'Typ',
+      article: 'Artikel',
+      video: 'Video',
+      website: 'Webbplats',
+      add: 'Lägg till',
     }
   };
 
@@ -218,6 +305,57 @@ const ShipwreckExplorer = () => {
   useEffect(() => {
     localStorage.setItem('language', language);
   }, [language]);
+
+  // Fetch weather and tide data when wreck is selected
+  useEffect(() => {
+    if (!selectedWreck) {
+      setWeatherData(null);
+      setTideData(null);
+      return;
+    }
+
+    // Fetch weather
+    const fetchWeather = async () => {
+      setWeatherLoading(true);
+      try {
+        const response = await fetch(`http://localhost:3001/api/weather/${selectedWreck.id}`);
+        if (response.ok) {
+          const data = await response.json();
+          setWeatherData(data.weather);
+        } else {
+          setWeatherData(null);
+        }
+      } catch (error) {
+        console.error('Failed to fetch weather:', error);
+        setWeatherData(null);
+      } finally {
+        setWeatherLoading(false);
+      }
+    };
+
+    // Fetch tide
+    const fetchTide = async () => {
+      setTideLoading(true);
+      try {
+        const response = await fetch(`http://localhost:3001/api/tide/${selectedWreck.id}`);
+        if (response.ok) {
+          const data = await response.json();
+          setTideData(data.tide);
+        } else {
+          setTideData(null);
+        }
+      } catch (error) {
+        console.error('Failed to fetch tide:', error);
+        setTideData(null);
+      } finally {
+        setTideLoading(false);
+      }
+    };
+
+    fetchWeather();
+    fetchTide();
+  }, [selectedWreck]);
+
   const [editingNote, setEditingNote] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [editingField, setEditingField] = useState(null);
@@ -539,12 +677,22 @@ const ShipwreckExplorer = () => {
   });
 
   const handleWreckClick = (wreck) => {
-    setSelectedWreck(wreck);
-    setSidebarOpen(true);
-    setEditingNote(false);
-    setNoteText(wreck.userNote || '');
-    setEditingField(null);
-    setEditValues({});
+    // If route planning mode is active, add/remove wreck from route
+    if (routePlanningMode) {
+      if (selectedRouteWrecks.includes(wreck.id)) {
+        removeWreckFromRoute(wreck.id);
+      } else {
+        addWreckToRoute(wreck.id);
+      }
+    } else {
+      // Normal behavior: open sidebar
+      setSelectedWreck(wreck);
+      setSidebarOpen(true);
+      setEditingNote(false);
+      setNoteText(wreck.userNote || '');
+      setEditingField(null);
+      setEditValues({});
+    }
   };
 
   const copyCoordinates = () => {
@@ -621,6 +769,285 @@ const ShipwreckExplorer = () => {
       return t.unknown;
     }
     return `${depth}${t.depthMeters}`;
+  };
+
+  // Get dive certification requirements based on depth
+  const getDiveCertification = (depth) => {
+    if (!depth || depth === '' || depth === null || depth === undefined) {
+      return null;
+    }
+    const d = parseFloat(depth);
+    if (isNaN(d)) return null;
+
+    if (d < 18) {
+      return { level: t.openWater, color: 'green', icon: '🤿', bgColor: 'bg-green-100', textColor: 'text-green-800' };
+    } else if (d < 30) {
+      return { level: t.advanced, color: 'yellow', icon: '⚠️', bgColor: 'bg-yellow-100', textColor: 'text-yellow-800' };
+    } else if (d < 40) {
+      return { level: t.deep, color: 'orange', icon: '⚠️⚠️', bgColor: 'bg-orange-100', textColor: 'text-orange-800' };
+    } else {
+      return { level: t.technical, color: 'red', icon: '⛔', bgColor: 'bg-red-100', textColor: 'text-red-800' };
+    }
+  };
+
+  // Route planning functions
+  const calculateDistance = (lat1, lon1, lat2, lon2) => {
+    const toRad = (deg) => deg * Math.PI / 180;
+    const R = 6371; // Earth radius in km
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+              Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+  };
+
+  const calculateTotalRouteDistance = (wreckIds) => {
+    if (wreckIds.length < 2) return 0;
+
+    let total = 0;
+    for (let i = 0; i < wreckIds.length - 1; i++) {
+      const w1 = wrecks.find(w => w.id === wreckIds[i]);
+      const w2 = wrecks.find(w => w.id === wreckIds[i + 1]);
+      if (w1 && w2) {
+        total += calculateDistance(w1.latitude, w1.longitude, w2.latitude, w2.longitude);
+      }
+    }
+    return Math.round(total * 100) / 100;
+  };
+
+  const optimizeRouteOrder = () => {
+    if (selectedRouteWrecks.length < 2) return;
+
+    // Nearest neighbor algorithm
+    const unvisited = [...selectedRouteWrecks];
+    const optimized = [unvisited.shift()]; // Start with first wreck
+
+    while (unvisited.length > 0) {
+      const current = wrecks.find(w => w.id === optimized[optimized.length - 1]);
+      let nearestIdx = 0;
+      let nearestDist = Infinity;
+
+      unvisited.forEach((wreckId, idx) => {
+        const candidate = wrecks.find(w => w.id === wreckId);
+        if (current && candidate) {
+          const dist = calculateDistance(
+            current.latitude, current.longitude,
+            candidate.latitude, candidate.longitude
+          );
+          if (dist < nearestDist) {
+            nearestDist = dist;
+            nearestIdx = idx;
+          }
+        }
+      });
+
+      optimized.push(unvisited.splice(nearestIdx, 1)[0]);
+    }
+
+    setSelectedRouteWrecks(optimized);
+  };
+
+  const addWreckToRoute = (wreckId) => {
+    if (!selectedRouteWrecks.includes(wreckId)) {
+      setSelectedRouteWrecks([...selectedRouteWrecks, wreckId]);
+    }
+  };
+
+  const removeWreckFromRoute = (wreckId) => {
+    setSelectedRouteWrecks(selectedRouteWrecks.filter(id => id !== wreckId));
+  };
+
+  const clearRoute = () => {
+    setSelectedRouteWrecks([]);
+    setRouteName('');
+  };
+
+  const saveRoute = async () => {
+    if (!routeName.trim()) {
+      alert('Please enter a route name');
+      return;
+    }
+    if (selectedRouteWrecks.length === 0) {
+      alert('Please add at least one wreck to the route');
+      return;
+    }
+
+    try {
+      const response = await fetch('http://localhost:3001/api/routes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: routeName,
+          wreckIds: selectedRouteWrecks,
+          userId: currentUser?.id || 'guest'
+        })
+      });
+
+      if (response.ok) {
+        alert(t.routeSaved);
+        clearRoute();
+        setRoutePlanningMode(false);
+      } else {
+        alert('Failed to save route');
+      }
+    } catch (error) {
+      console.error('Save route error:', error);
+      alert('Failed to save route');
+    }
+  };
+
+  const exportRouteGPX = async () => {
+    if (selectedRouteWrecks.length === 0) {
+      alert('Please add at least one wreck to the route');
+      return;
+    }
+
+    try {
+      const routeWrecks = selectedRouteWrecks.map(id => wrecks.find(w => w.id === id)).filter(w => w);
+
+      const response = await fetch('http://localhost:3001/api/export/gpx', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          wrecks: routeWrecks,
+          name: routeName || 'My Dive Route',
+          description: `Route with ${routeWrecks.length} waypoints`
+        })
+      });
+
+      if (response.ok) {
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${routeName || 'route'}.gpx`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+      } else {
+        alert('Failed to export route');
+      }
+    } catch (error) {
+      console.error('Export route error:', error);
+      alert('Failed to export route');
+    }
+  };
+
+  const addExternalImage = async () => {
+    if (!newExternalImage.url.trim()) {
+      alert('Please enter an image URL');
+      return;
+    }
+
+    try {
+      new URL(newExternalImage.url);
+    } catch {
+      alert('Invalid URL');
+      return;
+    }
+
+    const updatedExternalImages = [
+      ...(selectedWreck.external_images || []),
+      newExternalImage
+    ];
+
+    try {
+      const response = await fetch(`http://localhost:3001/api/wrecks/${selectedWreck.id}/external-resources`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ externalImages: updatedExternalImages })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setSelectedWreck({ ...selectedWreck, external_images: updatedExternalImages });
+        setNewExternalImage({ url: '', title: '', source: '' });
+        setShowAddExternalImage(false);
+      } else {
+        alert('Failed to add external image');
+      }
+    } catch (error) {
+      console.error('Add external image error:', error);
+      alert('Failed to add external image');
+    }
+  };
+
+  const addDocumentationLink = async () => {
+    if (!newDocLink.url.trim()) {
+      alert('Please enter a link URL');
+      return;
+    }
+
+    try {
+      new URL(newDocLink.url);
+    } catch {
+      alert('Invalid URL');
+      return;
+    }
+
+    const updatedDocLinks = [
+      ...(selectedWreck.documentation_links || []),
+      newDocLink
+    ];
+
+    try {
+      const response = await fetch(`http://localhost:3001/api/wrecks/${selectedWreck.id}/external-resources`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ documentationLinks: updatedDocLinks })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setSelectedWreck({ ...selectedWreck, documentation_links: updatedDocLinks });
+        setNewDocLink({ url: '', title: '', type: 'article' });
+        setShowAddDocLink(false);
+      } else {
+        alert('Failed to add documentation link');
+      }
+    } catch (error) {
+      console.error('Add documentation link error:', error);
+      alert('Failed to add documentation link');
+    }
+  };
+
+  const removeExternalImage = async (index) => {
+    const updatedExternalImages = selectedWreck.external_images.filter((_, i) => i !== index);
+
+    try {
+      const response = await fetch(`http://localhost:3001/api/wrecks/${selectedWreck.id}/external-resources`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ externalImages: updatedExternalImages })
+      });
+
+      if (response.ok) {
+        setSelectedWreck({ ...selectedWreck, external_images: updatedExternalImages });
+      }
+    } catch (error) {
+      console.error('Remove external image error:', error);
+    }
+  };
+
+  const removeDocLink = async (index) => {
+    const updatedDocLinks = selectedWreck.documentation_links.filter((_, i) => i !== index);
+
+    try {
+      const response = await fetch(`http://localhost:3001/api/wrecks/${selectedWreck.id}/external-resources`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ documentationLinks: updatedDocLinks })
+      });
+
+      if (response.ok) {
+        setSelectedWreck({ ...selectedWreck, documentation_links: updatedDocLinks });
+      }
+    } catch (error) {
+      console.error('Remove documentation link error:', error);
+    }
   };
 
   // Parse depth from misc field - handles "depth = 25m", "depth = 25", "25m", "25"
@@ -1298,10 +1725,12 @@ const ShipwreckExplorer = () => {
   const MapView = () => {
     const mapRef = React.useRef(null);
     const markersRef = React.useRef([]);
+    const clusterGroupRef = React.useRef(null);
     const currentLayerRef = React.useRef(null);
     const currentOverlayRef = React.useRef(null);
     const userMarkerRef = React.useRef(null);
     const accuracyCircleRef = React.useRef(null);
+    const routePolylineRef = React.useRef(null);
 
     useEffect(() => {
       if (!leafletLoaded || !window.L || !mapRef.current) return;
@@ -1359,6 +1788,13 @@ const ShipwreckExplorer = () => {
           iconAnchor: [6.5, 6.5]
         });
 
+        // Remove existing cluster group
+        if (clusterGroupRef.current) {
+          mapInstanceRef.current.removeLayer(clusterGroupRef.current);
+          clusterGroupRef.current = null;
+        }
+
+        // Clear existing markers
         markersRef.current.forEach(marker => {
           if (mapInstanceRef.current) {
             mapInstanceRef.current.removeLayer(marker);
@@ -1366,10 +1802,27 @@ const ShipwreckExplorer = () => {
         });
         markersRef.current = [];
 
+        // Create new cluster group with zoom 10 threshold and custom orange styling
+        clusterGroupRef.current = window.L.markerClusterGroup({
+          disableClusteringAtZoom: 10,
+          maxClusterRadius: 80,
+          spiderfyOnMaxZoom: true,
+          showCoverageOnHover: false,
+          zoomToBoundsOnClick: true,
+          iconCreateFunction: function(cluster) {
+            const count = cluster.getChildCount();
+            return window.L.divIcon({
+              html: `<div style="background: #f97316; color: white; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; border: 2px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.4);">${count}</div>`,
+              className: 'marker-cluster-custom',
+              iconSize: [40, 40]
+            });
+          }
+        });
+
         filteredWrecks.forEach(wreck => {
           const marker = window.L.marker([wreck.latitude, wreck.longitude], {
             icon: shipwreckIcon
-          }).addTo(mapInstanceRef.current);
+          });
           
           const yearDisplay = formatYear(wreck.yearStart, wreck.yearEnd);
           const depthDisplay = wreck.depth ? `${wreck.depth}m` : '';
@@ -1392,9 +1845,14 @@ const ShipwreckExplorer = () => {
           marker.on('click', () => {
             handleWreckClick(wreck);
           });
-          
+
+          // Add marker to cluster group instead of directly to map
+          clusterGroupRef.current.addLayer(marker);
           markersRef.current.push(marker);
         });
+
+        // Add cluster group to map
+        mapInstanceRef.current.addLayer(clusterGroupRef.current);
 
         // Add user location marker
         if (userLocation) {
@@ -1454,11 +1912,6 @@ const ShipwreckExplorer = () => {
               Accuracy: ±${Math.round(userLocation.accuracy)}m
             </div>
           `);
-
-          mapInstanceRef.current.setView(
-            [userLocation.latitude, userLocation.longitude],
-            Math.max(mapInstanceRef.current.getZoom(), 10)
-          );
         }
 
         setTimeout(() => {
@@ -1471,6 +1924,42 @@ const ShipwreckExplorer = () => {
         console.error('Error initializing map:', error);
       }
     }, [leafletLoaded, filteredWrecks, mapLayer, userLocation]);
+
+    // Draw route polyline
+    useEffect(() => {
+      if (!mapInstanceRef.current || !window.L) return;
+
+      // Remove existing polyline
+      if (routePolylineRef.current) {
+        mapInstanceRef.current.removeLayer(routePolylineRef.current);
+        routePolylineRef.current = null;
+      }
+
+      // Draw new polyline if route planning is active and has wrecks
+      if (routePlanningMode && selectedRouteWrecks.length > 0) {
+        const coordinates = selectedRouteWrecks
+          .map(wreckId => {
+            const wreck = wrecks.find(w => w.id === wreckId);
+            return wreck ? [wreck.latitude, wreck.longitude] : null;
+          })
+          .filter(coord => coord !== null);
+
+        if (coordinates.length > 1) {
+          routePolylineRef.current = window.L.polyline(coordinates, {
+            color: '#f97316',
+            weight: 3,
+            opacity: 0.7,
+            smoothFactor: 1
+          }).addTo(mapInstanceRef.current);
+
+          // Add popup showing total distance
+          const totalDist = calculateTotalRouteDistance(selectedRouteWrecks);
+          routePolylineRef.current.bindPopup(
+            `<strong>${t.totalDistance}:</strong> ${totalDist.toFixed(2)} km`
+          );
+        }
+      }
+    }, [routePlanningMode, selectedRouteWrecks, wrecks]);
 
     useEffect(() => {
       return () => {
@@ -1627,13 +2116,22 @@ const ShipwreckExplorer = () => {
         <h2 className={`text-xl font-bold ${currentTheme.text}`}>{t.wreckDetails}</h2>
         <div className="flex items-center space-x-2">
           {selectedWreck && (
-            <button
-              onClick={() => toggleStarred(selectedWreck.id)}
-              className={`p-2 rounded-lg ${currentTheme.buttonSecondary}`}
-              title={selectedWreck.starred ? t.removeFromFavorites : t.addToFavorites}
-            >
-              <Star className={`w-4 h-4 ${selectedWreck.starred ? 'fill-yellow-400 text-yellow-400' : ''}`} />
-            </button>
+            <>
+              <button
+                onClick={() => toggleStarred(selectedWreck.id)}
+                className={`p-2 rounded-lg ${currentTheme.buttonSecondary}`}
+                title={selectedWreck.starred ? t.removeFromFavorites : t.addToFavorites}
+              >
+                <Star className={`w-4 h-4 ${selectedWreck.starred ? 'fill-yellow-400 text-yellow-400' : ''}`} />
+              </button>
+              <button
+                onClick={() => window.print()}
+                className={`p-2 rounded-lg ${currentTheme.buttonSecondary}`}
+                title={t.printWreckDetails}
+              >
+                <Printer className="w-4 h-4" />
+              </button>
+            </>
           )}
           <button
             onClick={() => setSidebarOpen(false)}
@@ -1800,7 +2298,18 @@ const ShipwreckExplorer = () => {
                 </div>
               </div>
             ) : (
-              <p className={`${currentTheme.text}`}>{formatDepth(selectedWreck.depth)}</p>
+              <div>
+                <p className={`${currentTheme.text}`}>{formatDepth(selectedWreck.depth)}</p>
+                {getDiveCertification(selectedWreck.depth) && (
+                  <div className="mt-2">
+                    <span className={`${currentTheme.textSecondary} text-xs`}>{t.certificationRequired}</span>
+                    <div className={`mt-1 inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${getDiveCertification(selectedWreck.depth).bgColor} ${getDiveCertification(selectedWreck.depth).textColor}`}>
+                      <span className="mr-2">{getDiveCertification(selectedWreck.depth).icon}</span>
+                      {getDiveCertification(selectedWreck.depth).level}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
@@ -1884,6 +2393,71 @@ const ShipwreckExplorer = () => {
             ) : (
               <p className={`${currentTheme.text} text-sm font-mono`}>
                 {selectedWreck.latitude}, {selectedWreck.longitude}
+              </p>
+            )}
+          </div>
+
+          {/* Weather Information */}
+          <div>
+            <h4 className={`font-semibold ${currentTheme.text} mb-2`}>{t.currentWeather}</h4>
+            {weatherLoading ? (
+              <p className={`${currentTheme.textSecondary} text-sm`}>Loading weather...</p>
+            ) : weatherData ? (
+              <div className={`${currentTheme.cardBg} border ${currentTheme.border} rounded-lg p-3 space-y-2`}>
+                {weatherData.temperature !== null && (
+                  <div className="flex justify-between items-center">
+                    <span className={`${currentTheme.textSecondary} text-sm`}>{t.temperature}</span>
+                    <span className={`${currentTheme.text} font-medium`}>{weatherData.temperature}°C</span>
+                  </div>
+                )}
+                {weatherData.windSpeed !== null && (
+                  <div className="flex justify-between items-center">
+                    <span className={`${currentTheme.textSecondary} text-sm`}>{t.windSpeed}</span>
+                    <span className={`${currentTheme.text} font-medium`}>
+                      {weatherData.windSpeed} m/s
+                      {weatherData.windDirection !== null && ` (${weatherData.windDirection}°)`}
+                    </span>
+                  </div>
+                )}
+                {weatherData.visibility !== null && (
+                  <div className="flex justify-between items-center">
+                    <span className={`${currentTheme.textSecondary} text-sm`}>{t.visibility}</span>
+                    <span className={`${currentTheme.text} font-medium`}>{weatherData.visibility} km</span>
+                  </div>
+                )}
+                {weatherData.cached && (
+                  <p className={`${currentTheme.textSecondary} text-xs italic`}>
+                    {weatherData.expired ? '⚠️ Data may be outdated' : 'Cached data'}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className={`${currentTheme.textSecondary} text-sm`}>{t.weatherUnavailable}</p>
+            )}
+          </div>
+
+          {/* Tide Information */}
+          <div>
+            <h4 className={`font-semibold ${currentTheme.text} mb-2`}>{t.tideInfo}</h4>
+            {tideLoading ? (
+              <p className={`${currentTheme.textSecondary} text-sm`}>Loading tide data...</p>
+            ) : tideData && tideData.available ? (
+              <div className={`${currentTheme.cardBg} border ${currentTheme.border} rounded-lg p-3 space-y-2`}>
+                <div className="flex justify-between items-center">
+                  <span className={`${currentTheme.textSecondary} text-sm`}>{t.waterLevel}</span>
+                  <span className={`${currentTheme.text} font-medium`}>
+                    {tideData.waterLevel} {tideData.unit}
+                  </span>
+                </div>
+                {tideData.station && (
+                  <p className={`${currentTheme.textSecondary} text-xs`}>
+                    Station: {tideData.station.name} ({tideData.station.distance} km away)
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className={`${currentTheme.textSecondary} text-sm`}>
+                {tideData?.message || 'Tide data unavailable'}
               </p>
             )}
           </div>
@@ -2071,6 +2645,167 @@ const ShipwreckExplorer = () => {
               ))}
             </div>
           </div>
+
+          {/* External Images */}
+          <div>
+            <div className="flex justify-between items-center mb-2">
+              <h4 className={`font-semibold ${currentTheme.text}`}>{t.externalImages}</h4>
+              <button
+                onClick={() => setShowAddExternalImage(!showAddExternalImage)}
+                className={`px-2 py-1 rounded text-xs ${currentTheme.buttonSecondary}`}
+              >
+                {t.addExternalImage}
+              </button>
+            </div>
+
+            {showAddExternalImage && (
+              <div className={`mb-3 p-3 border ${currentTheme.border} rounded-lg space-y-2`}>
+                <input
+                  type="text"
+                  placeholder={t.imageUrl}
+                  value={newExternalImage.url}
+                  onChange={(e) => setNewExternalImage({ ...newExternalImage, url: e.target.value })}
+                  className={`w-full p-2 border ${currentTheme.border} rounded ${currentTheme.cardBg} ${currentTheme.text} text-sm`}
+                />
+                <input
+                  type="text"
+                  placeholder={t.imageTitle}
+                  value={newExternalImage.title}
+                  onChange={(e) => setNewExternalImage({ ...newExternalImage, title: e.target.value })}
+                  className={`w-full p-2 border ${currentTheme.border} rounded ${currentTheme.cardBg} ${currentTheme.text} text-sm`}
+                />
+                <input
+                  type="text"
+                  placeholder={t.imageSource}
+                  value={newExternalImage.source}
+                  onChange={(e) => setNewExternalImage({ ...newExternalImage, source: e.target.value })}
+                  className={`w-full p-2 border ${currentTheme.border} rounded ${currentTheme.cardBg} ${currentTheme.text} text-sm`}
+                />
+                <div className="flex space-x-2">
+                  <button
+                    onClick={addExternalImage}
+                    className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
+                  >
+                    {t.add}
+                  </button>
+                  <button
+                    onClick={() => setShowAddExternalImage(false)}
+                    className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}
+                  >
+                    {t.cancel}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {selectedWreck.external_images && selectedWreck.external_images.length > 0 && (
+              <div className="space-y-2">
+                {selectedWreck.external_images.map((img, index) => (
+                  <div key={index} className={`p-2 border ${currentTheme.border} rounded group relative`}>
+                    {img.url && (
+                      <img
+                        src={img.url}
+                        alt={img.title || 'External image'}
+                        className="w-full h-32 object-cover rounded mb-2"
+                        onError={(e) => { e.target.style.display = 'none'; }}
+                      />
+                    )}
+                    <p className={`text-sm font-medium ${currentTheme.text}`}>{img.title}</p>
+                    {img.source && (
+                      <p className={`text-xs ${currentTheme.textSecondary}`}>Source: {img.source}</p>
+                    )}
+                    <button
+                      onClick={() => removeExternalImage(index)}
+                      className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Documentation Links */}
+          <div>
+            <div className="flex justify-between items-center mb-2">
+              <h4 className={`font-semibold ${currentTheme.text}`}>{t.documentation}</h4>
+              <button
+                onClick={() => setShowAddDocLink(!showAddDocLink)}
+                className={`px-2 py-1 rounded text-xs ${currentTheme.buttonSecondary}`}
+              >
+                {t.addDocLink}
+              </button>
+            </div>
+
+            {showAddDocLink && (
+              <div className={`mb-3 p-3 border ${currentTheme.border} rounded-lg space-y-2`}>
+                <input
+                  type="text"
+                  placeholder={t.linkUrl}
+                  value={newDocLink.url}
+                  onChange={(e) => setNewDocLink({ ...newDocLink, url: e.target.value })}
+                  className={`w-full p-2 border ${currentTheme.border} rounded ${currentTheme.cardBg} ${currentTheme.text} text-sm`}
+                />
+                <input
+                  type="text"
+                  placeholder={t.linkTitle}
+                  value={newDocLink.title}
+                  onChange={(e) => setNewDocLink({ ...newDocLink, title: e.target.value })}
+                  className={`w-full p-2 border ${currentTheme.border} rounded ${currentTheme.cardBg} ${currentTheme.text} text-sm`}
+                />
+                <select
+                  value={newDocLink.type}
+                  onChange={(e) => setNewDocLink({ ...newDocLink, type: e.target.value })}
+                  className={`w-full p-2 border ${currentTheme.border} rounded ${currentTheme.cardBg} ${currentTheme.text} text-sm`}
+                >
+                  <option value="article">{t.article}</option>
+                  <option value="video">{t.video}</option>
+                  <option value="website">{t.website}</option>
+                </select>
+                <div className="flex space-x-2">
+                  <button
+                    onClick={addDocumentationLink}
+                    className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
+                  >
+                    {t.add}
+                  </button>
+                  <button
+                    onClick={() => setShowAddDocLink(false)}
+                    className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}
+                  >
+                    {t.cancel}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {selectedWreck.documentation_links && selectedWreck.documentation_links.length > 0 && (
+              <div className="space-y-2">
+                {selectedWreck.documentation_links.map((link, index) => (
+                  <div key={index} className={`p-2 border ${currentTheme.border} rounded group relative`}>
+                    <a
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`text-sm font-medium ${currentTheme.text} hover:underline`}
+                    >
+                      {link.title || link.url}
+                    </a>
+                    <p className={`text-xs ${currentTheme.textSecondary} mt-1`}>
+                      {link.type}
+                    </p>
+                    <button
+                      onClick={() => removeDocLink(index)}
+                      className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
@@ -2133,6 +2868,18 @@ const ShipwreckExplorer = () => {
                 <List className="w-4 h-4" />
               </button>
             </div>
+
+            {/* Route Planning toggle */}
+            <button
+              onClick={() => setRoutePlanningMode(prev => !prev)}
+              className={`px-3 py-1 rounded-lg border text-sm flex items-center space-x-1 ${
+                routePlanningMode ? currentTheme.button + ' text-white' : currentTheme.buttonSecondary
+              }`}
+              title={t.routePlanning}
+            >
+              <MapPin className="w-4 h-4" />
+              <span>{t.routePlanning}</span>
+            </button>
 
             {/* More dropdown */}
             <div className="relative">
@@ -2660,10 +3407,117 @@ const ShipwreckExplorer = () => {
       )}
 
       <div className="flex flex-1 overflow-hidden">
-        <div className={`flex-1 flex flex-col ${currentView === 'list' ? 'p-4' : ''}`}>
+        <div className={`flex-1 flex flex-col ${currentView === 'list' ? 'p-4' : ''} relative`}>
           {currentView === 'map' ? <MapView /> : <ListView />}
+
+          {/* Route Planning Panel */}
+          {routePlanningMode && currentView === 'map' && (
+            <div className={`absolute bottom-4 left-4 w-80 ${currentTheme.cardBg} border ${currentTheme.border} rounded-lg shadow-xl p-4 z-[1000]`}>
+              <div className="flex justify-between items-center mb-3">
+                <h3 className={`font-bold ${currentTheme.text}`}>{t.routePlanning}</h3>
+                <button
+                  onClick={() => setRoutePlanningMode(false)}
+                  className={`p-1 rounded ${currentTheme.buttonSecondary}`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {/* Route Name Input */}
+                <div>
+                  <label className={`text-xs ${currentTheme.textSecondary}`}>{t.routeName}</label>
+                  <input
+                    type="text"
+                    value={routeName}
+                    onChange={(e) => setRouteName(e.target.value)}
+                    placeholder="My Dive Route"
+                    className={`w-full mt-1 p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
+                  />
+                </div>
+
+                {/* Selected Wrecks List */}
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <span className={`text-xs ${currentTheme.textSecondary}`}>
+                      Wrecks: {selectedRouteWrecks.length}
+                    </span>
+                    {selectedRouteWrecks.length > 0 && (
+                      <span className={`text-xs ${currentTheme.textSecondary}`}>
+                        {t.totalDistance}: {calculateTotalRouteDistance(selectedRouteWrecks).toFixed(2)} km
+                      </span>
+                    )}
+                  </div>
+
+                  {selectedRouteWrecks.length > 0 && (
+                    <div className={`max-h-32 overflow-y-auto space-y-1 p-2 border ${currentTheme.border} rounded`}>
+                      {selectedRouteWrecks.map((wreckId, index) => {
+                        const wreck = wrecks.find(w => w.id === wreckId);
+                        return wreck ? (
+                          <div key={wreckId} className="flex justify-between items-center text-sm">
+                            <span className={currentTheme.text}>{index + 1}. {wreck.name}</span>
+                            <button
+                              onClick={() => removeWreckFromRoute(wreckId)}
+                              className={`p-1 rounded ${currentTheme.buttonSecondary}`}
+                              title={t.removeFromRoute}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : null;
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Action Buttons */}
+                <div className="space-y-2">
+                  {selectedRouteWrecks.length >= 2 && (
+                    <button
+                      onClick={optimizeRouteOrder}
+                      className={`w-full px-3 py-2 rounded-lg text-sm ${currentTheme.buttonSecondary}`}
+                    >
+                      {t.optimizeRoute}
+                    </button>
+                  )}
+
+                  {selectedRouteWrecks.length > 0 && (
+                    <>
+                      <button
+                        onClick={saveRoute}
+                        className={`w-full px-3 py-2 rounded-lg text-sm text-white ${currentTheme.button}`}
+                      >
+                        {t.saveRoute}
+                      </button>
+
+                      <button
+                        onClick={exportRouteGPX}
+                        className={`w-full px-3 py-2 rounded-lg text-sm ${currentTheme.buttonSecondary}`}
+                      >
+                        {t.exportRouteGPX}
+                      </button>
+
+                      <button
+                        onClick={clearRoute}
+                        className={`w-full px-3 py-2 rounded-lg text-sm ${currentTheme.buttonSecondary}`}
+                      >
+                        {t.clearRoute}
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {/* Instructions */}
+                {selectedRouteWrecks.length === 0 && (
+                  <p className={`text-xs ${currentTheme.textSecondary} italic`}>
+                    Click wrecks on the map to add them to your route
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
         </div>
-        
+
         {sidebarOpen && <Sidebar />}
       </div>
     </div>

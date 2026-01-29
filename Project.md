@@ -8,10 +8,15 @@ Applikationen har stöd för flera kartlager inklusive Lantmäteriet, djupkartor
 ## Teknikstack
 - **Frontend Framework**: React 18.2.0
 - **Build Tool**: Vite 5.0.0
-- **Kartbibliotek**: Leaflet 1.9.4 (laddas via CDN)
+- **Backend**: Node.js med Express 4.18.2
+- **Databas**: PostgreSQL 15
+- **Kartbibliotek**: Leaflet 1.9.4 (laddas via CDN), Leaflet.markercluster 1.5.3
 - **Ikoner**: Lucide React 0.263.1
 - **Styling**: Tailwind CSS utility classes
 - **Kartkällor**: Lantmäteriet, OpenStreetMap, OpenSeaMap, ESRI
+- **Betalningar**: Stripe API
+- **Väderdata**: SMHI Open Data API
+- **Deployment**: Docker & Docker Compose
 
 ## Huvudfunktioner
 
@@ -107,10 +112,11 @@ Temadefinitioner lagras i centraliserat objekt med egenskaper:
 - `buttonSecondary`: Sekundär knappstyling
 
 ### Datahantering
-- Minnesbaserad tillståndshantering (React useState)
-- Användaranteckningar och bilder persisterar under sessionen
+- PostgreSQL-databas för persistent datalagring
+- RESTful API för frontend-backend-kommunikation
+- Användarautentisering med JWT-tokens
 - Varje vrakobjekt innehåller:
-  - `id`: Unik identifierare
+  - `id`: Unik identifierare (UUID)
   - `longitude`: Geografisk longitud
   - `latitude`: Geografisk latitud
   - `name`: Vraknamn
@@ -118,16 +124,21 @@ Temadefinitioner lagras i centraliserat objekt med egenskaper:
   - `description`: Historisk beskrivning
   - `miscellaneous`: Ytterligare information
   - `depth`: Djup i meter
-  - `userNote`: Användaranteckningar (sträng)
-  - `images`: Array av bifogade bilder (base64-kodade)
+  - `visibility`: Synlighetsnivå (public, group, private)
+  - `external_images`: JSONB array av externa bildlänkar
+  - `documentation_links`: JSONB array av dokumentationslänkar
+- Användaranteckningar lagras separat i `notes`-tabellen
+- Bilder lagras på filsystem med referenser i `images`-tabellen
 
 ### Bildhantering
 - Filuppladdning via dold input utlöst av knapp
-- FileReader API konverterar bilder till base64 data-URLer
-- Bilder lagras i vrakobjekt med unikt ID och filnamn
+- Multipart/form-data uppladdning till server
+- Bilder lagras på server filsystem i `/uploads/images/`
+- Metadata lagras i PostgreSQL `images`-tabellen
 - Rutnätsvisning (2 kolumner) i sidopanel
 - Hover-för-att-visa raderingsknapp för varje bild
-- Stöder alla standardbildformat
+- Stöder PNG, JPG, GIF, WebP (max 10MB per fil)
+- Externa bildlänkar kan också läggas till från URL
 
 ## Exempeldata
 Applikationen inkluderar 5 historiskt baserade svenska skeppsvrak:
@@ -159,10 +170,18 @@ Applikationen inkluderar 5 historiskt baserade svenska skeppsvrak:
 
 ## Arkitektur & Implementeringsdetaljer
 
+### Backend-arkitektur
+- **Express-server** (`server/index.js`): RESTful API-endpoints för alla operationer
+- **Repository-mönster**: Datåtkomstlager för varje entitet (wrecks, users, notes, groups, images, routes, weather)
+- **Databaskoppling**: PostgreSQL via `pg`-biblioteket med connection pooling
+- **Middleware**: Cookie-parser, CORS, JWT-validering, Multer för filuppladdningar
+- **Tjänster**: Stripe-integration för betalningar, SMHI för väderdata, GPX-parsning/generering
+- **Säkerhet**: Bcrypt för lösenordshashning, JWT för sessions, input-validering
+
 ### Komponentstruktur
 Single-file-komponent (`src/App.jsx`) exporterad som standard.
 Innehåller nästlade funktionella komponenter definierade inom:
-- `MapView`: Leaflet-kartinitiering och markörhantering
+- `MapView`: Leaflet-kartinitiering, markörhantering och markerkluster
 - `ListView`: Kortbaserad vraklista
 - `Sidebar`: Detaljerad information och redigeringsgränssnitt
 
@@ -198,6 +217,81 @@ Huvudkomponent `ShipwreckExplorer` hanterar allt state och renderar header, vyv�
 - Anpassad divIcon för konsekvent styling över teman
 - Popup bunden med HTML-mallsträng inklusive djupinformation
 
+### Autentisering & Auktorisering
+- **Användarregistrering och inloggning**: Email/lösenord med bcrypt-hashning
+- **JWT-tokens**: HTTP-only cookies för sessionshantering (24-timmars utgång)
+- **Gruppfunktionalitet**: Användare kan skapa och gå med i grupper för delad tillgång
+- **Synlighetsnivåer för vrak**:
+  - `public`: Synliga för alla användare
+  - `group`: Synliga endast för gruppmedlemmar
+  - `private`: Synliga endast för ägaren
+- **Åtkomstskontroll**: Backend validerar JWT och kontrollerar behörigheter för varje förfrågan
+- **Premium-funktioner**: Vissa funktioner kräver aktiv Premium-prenumeration
+
+### Betalningssystem
+- **Stripe-integration**: Säker betalningshantering för Premium-prenumerationer
+- **Prenumerationstyper**:
+  - Free: Grundläggande tillgång till publika vrak
+  - Premium: Full tillgång inklusive privata vrak, gruppfunktioner, ruttplanering, export
+- **Återkommande betalningar**: Månatliga prenumerationer via Stripe Subscriptions
+- **Webhook-hantering**: Server hanterar Stripe-webhooks för prenumerationsstatus
+- **Säker betalning**: PCI-kompatibel via Stripe, inga kortuppgifter lagras på servern
+
+### Datapersistens
+- **PostgreSQL-databas**: Fullständig relationsdatabas för all applikationsdata
+- **Tabellschema**:
+  - `users`: Användarautentisering och profiler
+  - `wrecks`: Vrakdata med koordinater, beskrivningar och metadata
+  - `notes`: Användaranteckningar kopplade till vrak
+  - `images`: Bildmetadata med filsystemreferenser
+  - `groups`: Gruppinformation och medlemskap
+  - `payments`: Betalningshistorik och prenumerationsstatus
+  - `route_plans`: Användardefinierade dykrutter
+  - `weather_cache`: Cachad väderdata från SMHI (15-minuters TTL)
+- **Indexering**: Optimerade index för geospatiala frågor och användarfiltrering
+- **Migrationer**: SQL-migrationsfiler i `database/init/` för schemainställning
+
+### GPX Import/Export
+- **Import från GPX 1.1-filer**: Användare kan importera waypoints från GPX-filer
+- **Validering**: Strikt GPX-schemavalidering med detaljerade felmeddelanden
+- **Koordinatparsning**: Extraherar lat/lon, namn, djup och beskrivningar från waypoints
+- **Massimport**: Stöd för import av flera vrak samtidigt
+- **Export till GPX**: Exportera valda vrak eller färdiga rutter som GPX-filer för GPS-enheter
+- **Formatstöd**: Kompatibelt med Garmin, Magellan och andra GPS-enheter
+
+### Väder- och tidvattenintegration
+- **SMHI Open Data API**: Gratis svensk meteorologisk och oceanografisk data
+- **Väderprognos**: Aktuell temperatur, vindhastighet, vindriktning och sikt
+- **Tidvattneninformation**: Vattennivå från närmaste mätstation
+- **Cachning**: 15-minuters cache för väder, 24-timmars för tidvatten
+- **Geografisk sökning**: Automatisk sökning av närmaste väder-/tidvattenstation
+- **Visuell presentation**: Väderikoner och färgkodade varningar i sidopanelen
+
+### Ruttplanering
+- **Multi-vrak-rutt**: Välj flera vrak och skapa en dykrutt
+- **Distansberäkning**: Automatisk beräkning av total distans mellan waypoints
+- **Vägpunktsoptimering**: Nearest-neighbor-algoritm för optimal ruttordning
+- **Visuell återkoppling**: Leaflet-polyline visar rutten på kartan
+- **Spara och dela**: Rutter sparas i databasen och kan delas med grupper
+- **GPX-export**: Exportera rutt som GPX-fil för användning i GPS-enheter
+
+### Markerkluster
+- **Leaflet.markercluster**: Automatisk gruppering av markörer vid låga zoomnivåer
+- **Zoomtröskelvärde**: Cluster upp till zoom 10 (land/region-vy), expandera därefter
+- **Anpassad styling**: Orange kluster som matchar applikationstema
+- **Prestanda**: Hanterar 1000+ vrak utan merkbar fördröjning
+- **Klickhantering**: Klicka på kluster för att zooma in, klicka på markör för detaljer
+
+### Dykcertifieringskrav
+- **Djupbaserad beräkning**: Automatisk certifieringsnivå baserad på vrakdjup
+- **Certifieringsnivåer**:
+  - Open Water (<18m): Grön indikator
+  - Advanced (18-30m): Gul indikator med varning
+  - Deep Diver (30-40m): Orange indikator med dubbel varning
+  - Technical (>40m): Röd indikator med restriktion
+- **Visuella indikatorer**: Färgkodade badges och ikoner i vrakdetaljer
+- **Utbildningsinformation**: Länkar till certifieringsorganisationer
+
 ### Lokalisering
 - Hela användargränssnittet på svenska
 - Svenska kartlagersnamn
@@ -205,71 +299,152 @@ Huvudkomponent `ShipwreckExplorer` hanterar allt state och renderar header, vyv�
 - Svenskspråkig dokumentation i kommentarer
 
 ### Kända begränsningar
-- Data persisterar inte mellan sessioner (endast i minnet)
-- Base64-bildkodning ökar minnesanvändning
 - Kartplattor kräver internetanslutning
 - Single-page-applikation, ingen routing
-- Ingen backend/databasintegration
-- Filterlogik körs vid varje rendering
 - Djupkarta är placeholder (kräver anpassad datakälla)
+- SMHI API begränsad till svenska vatten
+- Väderdata kan vara upp till 15 minuter gamla (caching)
+- Filuppladdningar begränsade till 10MB per fil
+- Tidvattenstationer är hårdkodade för större svenska kustkonturer
+- Ruttoptimering använder enkel nearest-neighbor (inte TSP-optimal)
 
 ## Installation & Setup
 
+### Docker-deployment (Rekommenderat)
+
 ```bash
 # Navigera till projektkatalog
-cd Y:\shipwreck
+cd /home/xyzzy/shipwrecks.se
 
-# Installera beroenden
+# Bygg och starta alla tjänster
+docker-compose up -d
+
+# Visa loggar
+docker-compose logs -f
+
+# Stoppa tjänster
+docker-compose down
+```
+
+Docker Compose konfigurerar:
+- **PostgreSQL-databas** på port 5432
+- **Express backend-server** på port 3001
+- **Vite frontend dev-server** på port 3000
+- Automatisk databaskonfiguration med migrationer
+- Persistent datalagring via Docker-volymer
+
+### Manuell installation
+
+```bash
+# Navigera till projektkatalog
+cd /home/xyzzy/shipwrecks.se
+
+# Installera frontend-beroenden
 npm install
 
-# Kör utvecklingsserver
+# Installera backend-beroenden
+cd server
+npm install
+cd ..
+
+# Konfigurera PostgreSQL
+# Se database/init/*.sql för schema
+
+# Starta backend-server
+cd server
+npm start
+
+# Starta frontend i separat terminal
 npm run dev
+```
 
-# Bygg för produktion
-npm run build
-
-# Förhandsgranska produktionsbygge
-npm run preview
+### Miljövariabler
+Skapa `.env`-fil i `/server/` med:
+```
+DATABASE_URL=postgresql://user:password@localhost:5432/shipwrecks
+JWT_SECRET=your-secret-key-here
+STRIPE_SECRET_KEY=sk_test_your_stripe_key
+PORT=3001
 ```
 
 ## Utvecklingsserver
-- Standardport: 3000
-- Öppnar webbläsare automatiskt vid start
-- Hot module replacement aktiverat
+- Frontend standardport: 3000
+- Backend standardport: 3001
+- Hot module replacement aktiverat för frontend
+- Nodemon för automatisk backend-omstart
 
 ## Filstruktur
 ```
-Y:\shipwreck/
-├── index.html          # HTML-startpunkt
-├── package.json        # Beroenden och skript
-├── vite.config.js      # Vite-konfiguration
-├── Project.md          # Denna fil
-└── src/
-    ├── main.jsx        # React app monteringspunkt
-    ├── index.css       # Globala stilar
-    └── App.jsx         # Huvudapplikationskomponent
+/home/xyzzy/shipwrecks.se/
+├── index.html                    # HTML-startpunkt
+├── package.json                  # Frontend-beroenden och skript
+├── vite.config.js                # Vite-konfiguration
+├── docker-compose.yml            # Docker-tjänstekonfiguration
+├── Project.md                    # Denna fil
+├── src/
+│   ├── main.jsx                  # React app monteringspunkt
+│   ├── index.css                 # Globala stilar
+│   ├── App.jsx                   # Huvudapplikationskomponent
+│   └── styles/
+│       └── print.css             # Utskriftsstilar
+├── server/
+│   ├── index.js                  # Express server och API-routes
+│   ├── package.json              # Backend-beroenden
+│   ├── db.js                     # PostgreSQL-anslutningskonfiguration
+│   ├── gpx.js                    # GPX-parsning och -generering
+│   ├── repositories/             # Datåtkomstlager
+│   │   ├── wrecks.js
+│   │   ├── users.js
+│   │   ├── notes.js
+│   │   ├── images.js
+│   │   ├── groups.js
+│   │   ├── payments.js
+│   │   ├── weather.js
+│   │   └── routes.js
+│   └── services/
+│       ├── stripe.js             # Stripe-integration
+│       └── weather.js            # SMHI API-klient
+├── database/
+│   └── init/
+│       ├── 01-schema.sql         # Databasschemadefinitioner
+│       ├── 02-seed.sql           # Exempeldata
+│       └── 03-features.sql       # Ytterligare funktionsschema
+└── uploads/
+    ├── images/                   # Uppladdade bilder
+    └── gpx/                      # Temporära GPX-filer
 ```
 
+## Implementerade funktioner (Nyligen tillagda)
+- ✅ PostgreSQL-databasintegration med fullständigt schema
+- ✅ Användarautentisering och auktorisering med JWT
+- ✅ Gruppfunktionalitet för delad tillgång till vrak
+- ✅ Stripe-betalningsintegration för Premium-prenumerationer
+- ✅ GPX-import och -export med validering
+- ✅ Markerkluster för bättre kartprestanda
+- ✅ SMHI-väderintegration med caching
+- ✅ Tidvatteninformation från SMHI
+- ✅ Dykcertifieringskrav baserat på djup
+- ✅ Ruttplanering med optimering och GPX-export
+- ✅ Externa bilder och dokumentationslänkar
+- ✅ Utskrift/PDF-export av vrakrapporter
+- ✅ Docker Compose-deployment
+
 ## Framtida förbättringsmöjligheter
-- LocalStorage-persistens för anteckningar och bilder
-- Export/import-funktionalitet för användardata
-- Sök/filtrera efter vraknamn eller år
-- Klustring för bättre prestanda med många vrak
-- Anpassade kartlager (satellitbilder, sjökort)
+- Sök/filtrera efter vraknamn eller år i realtid
 - Verklig djupdataintegration från svenska myndigheter
-- Historiska bilder/dokumentationslänkar
 - Integration med maritima arkeologidatabaser
-- Flerspråksstöd (svenska/engelska)
-- Utskrift/PDF-export av vrakrapporter
-- Ruttplanering mellan vrak
-- Väder/vindintegration för dykplanering
-- Tidvatteninformation
-- Dykcertifieringskrav per vrak
-- Community-funktioner (dela vrak, recensioner)
+- Flerspråksstöd (svenska/engelska UI-växlare)
+- Community-funktioner (dela vrak, recensioner, kommentarer)
 - Mobil app-version (React Native)
-- Offline-kartcachning
+- Offline-kartcachning med Service Workers
 - GPS-positionsspårning för aktiv navigation
 - Augmented reality-vrakvisualisering
+- Avancerad ruttoptimering (TSP-solver)
+- Integrationmed dykklubb-databaser
+- Export till fler format (KML, GeoJSON)
+- Push-notiser för väderändringar
+- Dykloggbok-funktionalitet
+- 3D-vrakmodeller och virtuella turer
 
 ## Webbläsarkompatibilitet
 - Moderna webbläsare med ES6+-stöd

@@ -208,6 +208,33 @@ export async function deleteAll() {
 }
 
 /**
+ * Update external resources for a wreck
+ * @param {string} wreckId - Wreck ID
+ * @param {Object} resources - External resources
+ * @param {Array} resources.externalImages - Array of {url, title, source}
+ * @param {Array} resources.documentationLinks - Array of {url, title, type}
+ * @returns {Promise<Object>} Updated wreck
+ */
+export async function updateExternalResources(wreckId, resources) {
+  const { externalImages, documentationLinks } = resources;
+
+  const result = await query(
+    `UPDATE wrecks
+     SET external_images = COALESCE($1, external_images),
+         documentation_links = COALESCE($2, documentation_links)
+     WHERE id = $3
+     RETURNING *`,
+    [
+      externalImages !== undefined ? JSON.stringify(externalImages) : null,
+      documentationLinks !== undefined ? JSON.stringify(documentationLinks) : null,
+      wreckId
+    ]
+  );
+
+  return result.rows[0];
+}
+
+/**
  * Search wrecks by name or description
  * @param {string} searchTerm
  * @param {Object} options
