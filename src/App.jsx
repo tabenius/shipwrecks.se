@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, Upload as UploadIcon, LogIn, LogOut, Eye, Users, Lock, Trash2, MoreVertical, Settings, Printer } from 'lucide-react';
+import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, Upload as UploadIcon, LogIn, LogOut, Eye, Users, Lock, Trash2, MoreVertical, Settings, Printer, ChevronDown, ChevronUp } from 'lucide-react';
+import MDEditor from '@uiw/react-md-editor';
 import initialWrecksData from './data/wrecks.json';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
@@ -23,6 +24,7 @@ const ShipwreckExplorer = () => {
   const [showAddDocLink, setShowAddDocLink] = useState(false);
   const [newExternalImage, setNewExternalImage] = useState({ url: '', title: '', source: '' });
   const [newDocLink, setNewDocLink] = useState({ url: '', title: '', type: 'article' });
+  const [notesExpanded, setNotesExpanded] = useState(true);
   const [filter, setFilter] = useState(() => localStorage.getItem('filter') || 'all');
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('theme');
@@ -1218,7 +1220,7 @@ const ShipwreckExplorer = () => {
     }
   }, []);
 
-  const calculateDistance = (lat1, lon1, lat2, lon2) => {
+  const calculateDistanceInMeters = (lat1, lon1, lat2, lon2) => {
     const R = 6371e3;
     const φ1 = lat1 * Math.PI / 180;
     const φ2 = lat2 * Math.PI / 180;
@@ -1835,7 +1837,7 @@ const ShipwreckExplorer = () => {
           `);
 
           const distanceText = userLocation
-            ? ` - ${formatDistance(calculateDistance(userLocation.latitude, userLocation.longitude, wreck.latitude, wreck.longitude))}`
+            ? ` - ${formatDistance(calculateDistanceInMeters(userLocation.latitude, userLocation.longitude, wreck.latitude, wreck.longitude))}`
             : '';
           marker.bindTooltip(`${wreck.name} (${yearDisplay})${depthDisplay ? ` ${depthDisplay}` : ''}${distanceText}`, {
             direction: 'top',
@@ -2467,7 +2469,7 @@ const ShipwreckExplorer = () => {
               <h4 className={`font-semibold ${currentTheme.text} mb-2`}>{t.distanceFromYou}</h4>
               <p className={`${currentTheme.textSecondary} text-sm`}>
                 {formatDistance(
-                  calculateDistance(
+                  calculateDistanceInMeters(
                     userLocation.latitude,
                     userLocation.longitude,
                     selectedWreck.latitude,
@@ -2542,8 +2544,14 @@ const ShipwreckExplorer = () => {
 
           <div>
             <div className="flex justify-between items-center mb-2">
-              <h4 className={`font-semibold ${currentTheme.text}`}>{t.myNotes}</h4>
-              {!editingNote && (
+              <button
+                onClick={() => setNotesExpanded(!notesExpanded)}
+                className={`flex items-center space-x-2 ${currentTheme.text} hover:opacity-80`}
+              >
+                <h4 className="font-semibold">{t.myNotes}</h4>
+                {notesExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </button>
+              {!editingNote && notesExpanded && (
                 <button
                   onClick={() => setEditingNote(true)}
                   className={`flex items-center space-x-1 px-2 py-1 rounded text-xs ${currentTheme.buttonSecondary}`}
@@ -2553,34 +2561,50 @@ const ShipwreckExplorer = () => {
                 </button>
               )}
             </div>
-            
-            {editingNote ? (
-              <div className="space-y-2">
-                <textarea
-                  value={noteText}
-                  onChange={(e) => setNoteText(e.target.value)}
-                  className={`w-full h-24 p-2 border ${currentTheme.border} rounded-lg resize-none ${currentTheme.cardBg} ${currentTheme.text}`}
-                  placeholder="Add your notes about this wreck..."
-                />
-                <div className="flex space-x-2">
-                  <button
-                    onClick={saveNote}
-                    className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
-                  >
-                    Save
-                  </button>
-                  <button
-                    onClick={() => setEditingNote(false)}
-                    className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className={`${currentTheme.textSecondary} text-sm min-h-[2rem] p-2 border ${currentTheme.border} rounded-lg`}>
-                {selectedWreck.userNote || t.noNotes}
-              </div>
+
+            {notesExpanded && (
+              <>
+                {editingNote ? (
+                  <div className="space-y-2">
+                    <div data-color-mode={theme === 'dark' || theme === 'solarizedDark' || theme === 'solarizedGruvbox' ? 'dark' : 'light'}>
+                      <MDEditor
+                        value={noteText}
+                        onChange={setNoteText}
+                        preview="edit"
+                        height={300}
+                        visibleDragbar={false}
+                        textareaProps={{
+                          placeholder: 'Add your notes about this wreck using Markdown...'
+                        }}
+                      />
+                    </div>
+                    <div className="flex space-x-2">
+                      <button
+                        onClick={saveNote}
+                        className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
+                      >
+                        {t.save}
+                      </button>
+                      <button
+                        onClick={() => setEditingNote(false)}
+                        className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}
+                      >
+                        {t.cancel}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={`${currentTheme.textSecondary} text-sm min-h-[2rem] p-2 border ${currentTheme.border} rounded-lg`}>
+                    {selectedWreck.userNote ? (
+                      <div data-color-mode={theme === 'dark' || theme === 'solarizedDark' || theme === 'solarizedGruvbox' ? 'dark' : 'light'}>
+                        <MDEditor.Markdown source={selectedWreck.userNote} />
+                      </div>
+                    ) : (
+                      t.noNotes
+                    )}
+                  </div>
+                )}
+              </>
             )}
 
             {/* Note visibility selector */}
