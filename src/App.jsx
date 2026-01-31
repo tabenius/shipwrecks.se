@@ -2150,6 +2150,7 @@ const ShipwreckExplorer = () => {
             preview="edit"
             height={300}
             visibleDragbar={false}
+            extraCommands={[]}
           />
         </div>
         <div className="flex space-x-2">
