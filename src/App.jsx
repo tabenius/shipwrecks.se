@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, Upload as UploadIcon, LogIn, LogOut, Eye, Users, Lock, Trash2, MoreVertical, Settings, Printer, ChevronDown, ChevronUp } from 'lucide-react';
 import MDEditor from '@uiw/react-md-editor';
 import initialWrecksData from './data/wrecks.json';
@@ -733,6 +733,10 @@ const ShipwreckExplorer = () => {
       setTimeout(() => setCopiedCoords(false), 2000);
     }
   };
+
+  const handleNoteChange = useCallback((value) => {
+    setNoteText(value || '');
+  }, []);
 
   const saveNote = () => {
     if (selectedWreck) {
@@ -2140,6 +2144,19 @@ const ShipwreckExplorer = () => {
     </div>
   );
 
+  const MemoizedMDEditor = React.memo(({ value, onChange, colorMode, wreckId }) => (
+    <div data-color-mode={colorMode}>
+      <MDEditor
+        key={`editor-${wreckId}`}
+        value={value}
+        onChange={onChange}
+        preview="edit"
+        height={300}
+        visibleDragbar={false}
+      />
+    </div>
+  ));
+
   const Sidebar = () => (
     <div className={`sidebar w-96 ${currentTheme.cardBg} border-l ${currentTheme.border} p-6 overflow-y-auto`}>
       <div className="flex justify-between items-center mb-4">
@@ -2594,16 +2611,12 @@ const ShipwreckExplorer = () => {
               <>
                 {editingNote ? (
                   <div className="space-y-2">
-                    <div data-color-mode={theme === 'dark' || theme === 'solarizedDark' || theme === 'solarizedGruvbox' ? 'dark' : 'light'}>
-                      <MDEditor
-                        key={`editor-${selectedWreck?.id}`}
-                        value={noteText}
-                        onChange={(value) => setNoteText(value || '')}
-                        preview="edit"
-                        height={300}
-                        visibleDragbar={false}
-                      />
-                    </div>
+                    <MemoizedMDEditor
+                      value={noteText}
+                      onChange={handleNoteChange}
+                      colorMode={theme === 'dark' || theme === 'solarizedDark' || theme === 'solarizedGruvbox' ? 'dark' : 'light'}
+                      wreckId={selectedWreck?.id}
+                    />
                     <div className="flex space-x-2">
                       <button
                         onClick={saveNote}
