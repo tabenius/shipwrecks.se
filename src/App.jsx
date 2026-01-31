@@ -2596,14 +2596,12 @@ const ShipwreckExplorer = () => {
                   <div className="space-y-2">
                     <div data-color-mode={theme === 'dark' || theme === 'solarizedDark' || theme === 'solarizedGruvbox' ? 'dark' : 'light'}>
                       <MDEditor
+                        key={`editor-${selectedWreck?.id}`}
                         value={noteText}
-                        onChange={setNoteText}
+                        onChange={(value) => setNoteText(value || '')}
                         preview="edit"
                         height={300}
                         visibleDragbar={false}
-                        textareaProps={{
-                          placeholder: 'Add your notes about this wreck using Markdown...'
-                        }}
                       />
                     </div>
                     <div className="flex space-x-2">
