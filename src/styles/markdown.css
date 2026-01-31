@@ -124,64 +124,111 @@
   border: 1px solid rgba(255, 255, 255, 0.1) !important;
 }
 
-/* Fullscreen mode - opaque background */
+/* Fullscreen mode - opaque background and contrasting text */
+/* Default to light mode */
 .w-md-editor-fullscreen {
   background-color: #ffffff !important;
-  z-index: 9999 !important;
   color: #000000 !important;
+  z-index: 9999 !important;
 }
 
-[data-color-mode="dark"] .w-md-editor-fullscreen {
+/* Dark mode - when data-color-mode is on fullscreen element itself OR parent */
+[data-color-mode="dark"] .w-md-editor-fullscreen,
+.w-md-editor-fullscreen[data-color-mode="dark"],
+[data-color-mode="dark"].w-md-editor-fullscreen {
   background-color: #1a1a1a !important;
   color: #ffffff !important;
 }
 
+/* Toolbar - LIGHT MODE */
 .w-md-editor-fullscreen .w-md-editor-toolbar {
   background-color: #f5f5f5 !important;
   border-bottom: 1px solid #e0e0e0 !important;
 }
 
-[data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-toolbar {
+/* Toolbar - DARK MODE */
+[data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-toolbar,
+.w-md-editor-fullscreen[data-color-mode="dark"] .w-md-editor-toolbar {
   background-color: #2a2a2a !important;
   border-bottom: 1px solid #3a3a3a !important;
 }
 
+/* Force all text elements to have contrasting color - LIGHT MODE (default) */
 .w-md-editor-fullscreen .w-md-editor-content,
 .w-md-editor-fullscreen .w-md-editor-text-pre,
+.w-md-editor-fullscreen .w-md-editor-text-pre > *,
 .w-md-editor-fullscreen .w-md-editor-text-input,
 .w-md-editor-fullscreen .w-md-editor-text,
-.w-md-editor-fullscreen textarea {
+.w-md-editor-fullscreen .w-md-editor-area,
+.w-md-editor-fullscreen textarea,
+.w-md-editor-fullscreen .w-md-editor-preview,
+.w-md-editor-fullscreen .wmde-markdown,
+.w-md-editor-fullscreen .wmde-markdown *,
+.w-md-editor-fullscreen pre,
+.w-md-editor-fullscreen code,
+.w-md-editor-fullscreen span,
+.w-md-editor-fullscreen div {
   background-color: #ffffff !important;
   color: #000000 !important;
+  caret-color: #000000 !important;
 }
 
+/* Force all text elements to have contrasting color - DARK MODE */
 [data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-content,
 [data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-text-pre,
+[data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-text-pre > *,
 [data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-text-input,
 [data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-text,
-[data-color-mode="dark"] .w-md-editor-fullscreen textarea {
+[data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-area,
+[data-color-mode="dark"] .w-md-editor-fullscreen textarea,
+[data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-preview,
+[data-color-mode="dark"] .w-md-editor-fullscreen .wmde-markdown,
+[data-color-mode="dark"] .w-md-editor-fullscreen .wmde-markdown *,
+[data-color-mode="dark"] .w-md-editor-fullscreen pre,
+[data-color-mode="dark"] .w-md-editor-fullscreen code,
+[data-color-mode="dark"] .w-md-editor-fullscreen span,
+[data-color-mode="dark"] .w-md-editor-fullscreen div,
+.w-md-editor-fullscreen[data-color-mode="dark"] .w-md-editor-content,
+.w-md-editor-fullscreen[data-color-mode="dark"] .w-md-editor-text-pre,
+.w-md-editor-fullscreen[data-color-mode="dark"] .w-md-editor-text-pre > *,
+.w-md-editor-fullscreen[data-color-mode="dark"] .w-md-editor-text-input,
+.w-md-editor-fullscreen[data-color-mode="dark"] .w-md-editor-text,
+.w-md-editor-fullscreen[data-color-mode="dark"] .w-md-editor-area,
+.w-md-editor-fullscreen[data-color-mode="dark"] textarea,
+.w-md-editor-fullscreen[data-color-mode="dark"] .w-md-editor-preview,
+.w-md-editor-fullscreen[data-color-mode="dark"] .wmde-markdown,
+.w-md-editor-fullscreen[data-color-mode="dark"] .wmde-markdown *,
+.w-md-editor-fullscreen[data-color-mode="dark"] pre,
+.w-md-editor-fullscreen[data-color-mode="dark"] code,
+.w-md-editor-fullscreen[data-color-mode="dark"] span,
+.w-md-editor-fullscreen[data-color-mode="dark"] div {
   background-color: #1a1a1a !important;
   color: #ffffff !important;
+  caret-color: #ffffff !important;
 }
 
-.w-md-editor-fullscreen .wmde-markdown {
-  background-color: #ffffff !important;
+/* Toolbar buttons - LIGHT MODE */
+.w-md-editor-fullscreen .w-md-editor-toolbar button,
+.w-md-editor-fullscreen .w-md-editor-toolbar button *,
+.w-md-editor-fullscreen .w-md-editor-toolbar svg {
   color: #000000 !important;
+  background-color: transparent !important;
 }
 
-[data-color-mode="dark"] .w-md-editor-fullscreen .wmde-markdown {
-  background-color: #1a1a1a !important;
+/* Toolbar buttons - DARK MODE */
+[data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-toolbar button,
+[data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-toolbar button *,
+[data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-toolbar svg,
+.w-md-editor-fullscreen[data-color-mode="dark"] .w-md-editor-toolbar button,
+.w-md-editor-fullscreen[data-color-mode="dark"] .w-md-editor-toolbar button *,
+.w-md-editor-fullscreen[data-color-mode="dark"] .w-md-editor-toolbar svg {
   color: #ffffff !important;
+  background-color: transparent !important;
 }
 
-.w-md-editor-fullscreen .wmde-markdown * {
-  color: inherit !important;
-}
-
-.w-md-editor-fullscreen .w-md-editor-toolbar button {
-  color: #000000 !important;
-}
-
-[data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-toolbar button {
-  color: #ffffff !important;
+/* Ensure links remain visible */
+.w-md-editor-fullscreen .wmde-markdown a,
+[data-color-mode="dark"] .w-md-editor-fullscreen .wmde-markdown a,
+.w-md-editor-fullscreen[data-color-mode="dark"] .wmde-markdown a {
+  color: #f97316 !important;
 }
