@@ -2141,7 +2141,7 @@ const ShipwreckExplorer = () => {
   );
 
   const Sidebar = () => (
-    <div className={`w-96 ${currentTheme.cardBg} border-l ${currentTheme.border} p-6 overflow-y-auto`}>
+    <div className={`sidebar w-96 ${currentTheme.cardBg} border-l ${currentTheme.border} p-6 overflow-y-auto`}>
       <div className="flex justify-between items-center mb-4">
         <h2 className={`text-xl font-bold ${currentTheme.text}`}>{t.wreckDetails}</h2>
         <div className="flex items-center space-x-2">

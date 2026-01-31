@@ -13,52 +13,41 @@
     color: black !important;
   }
 
-  /* Hide EVERYTHING by default */
-  body > *,
-  #root > * {
+  /* Hide header completely */
+  header {
     display: none !important;
   }
 
-  /* Hide header, map, and main content area */
-  header,
-  nav,
-  .map-container,
-  [role="main"] > *:not(.sidebar) {
+  /* Hide everything except the sidebar */
+  #root > div > div.flex.flex-1.overflow-hidden > div:first-child {
     display: none !important;
   }
 
-  /* ONLY show the sidebar */
-  .sidebar,
-  #root > div > div:last-child {
-    display: block !important;
-  }
-
-  /* Hide all buttons including the print button */
-  button,
-  [role="button"],
-  [class*="button"],
-  [class*="btn"] {
-    display: none !important;
-  }
-
-  /* Hide input elements */
-  input[type="file"],
-  input[type="checkbox"],
-  input[type="radio"] {
-    display: none !important;
-  }
-
-  /* Show only sidebar content */
+  /* Show and style the sidebar */
   .sidebar {
+    display: block !important;
     position: static !important;
     width: 100% !important;
     max-width: 100% !important;
     height: auto !important;
     overflow: visible !important;
     border: none !important;
+    border-left: none !important;
     padding: 20pt !important;
     margin: 0 !important;
-    background: white !important;
+  }
+
+  /* Hide buttons in sidebar */
+  .sidebar button,
+  .sidebar [role="button"] {
+    display: none !important;
+  }
+
+  /* Hide input elements */
+  .sidebar input[type="file"],
+  .sidebar input[type="checkbox"],
+  .sidebar input[type="radio"] {
+    display: none !important;
   }
 
   /* Typography for print */
@@ -198,13 +187,14 @@
   /* Add print header */
   .sidebar::before {
     content: "Swedish Shipwreck Explorer - Wreck Report";
-    display: block;
+    display: block !important;
     font-size: 18pt;
     font-weight: bold;
     margin-bottom: 20pt;
     padding-bottom: 10pt;
     border-bottom: 2px solid #000;
     color: black !important;
+    background: white !important;
   }
 
   /* Markdown content in notes */
