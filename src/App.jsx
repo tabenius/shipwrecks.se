@@ -359,7 +359,6 @@ const ShipwreckExplorer = () => {
   }, [selectedWreck]);
 
   const [editingNote, setEditingNote] = useState(false);
-  const [noteText, setNoteText] = useState('');
   const [editingField, setEditingField] = useState(null);
   const [editValues, setEditValues] = useState({});
   const [copiedCoords, setCopiedCoords] = useState(false);
@@ -719,7 +718,6 @@ const ShipwreckExplorer = () => {
       setSelectedWreck(wreck);
       setSidebarOpen(true);
       setEditingNote(false);
-      setNoteText(wreck.userNote || '');
       setEditingField(null);
       setEditValues({});
     }
@@ -734,21 +732,17 @@ const ShipwreckExplorer = () => {
     }
   };
 
-  const handleNoteChange = useCallback((value) => {
-    setNoteText(value || '');
-  }, []);
-
-  const saveNote = () => {
+  const saveNote = (noteTextValue) => {
     if (selectedWreck) {
       const updatedWrecks = wrecks.map(wreck =>
-        wreck.id === selectedWreck.id ? { ...wreck, userNote: noteText } : wreck
+        wreck.id === selectedWreck.id ? { ...wreck, userNote: noteTextValue } : wreck
       );
       setWrecks(updatedWrecks);
-      setSelectedWreck({ ...selectedWreck, userNote: noteText });
+      setSelectedWreck({ ...selectedWreck, userNote: noteTextValue });
       setEditingNote(false);
       // Persist notes to localStorage
       const savedNotes = JSON.parse(localStorage.getItem('wreckNotes') || '{}');
-      savedNotes[selectedWreck.id] = noteText;
+      savedNotes[selectedWreck.id] = noteTextValue;
       localStorage.setItem('wreckNotes', JSON.stringify(savedNotes));
     }
   };
@@ -2144,18 +2138,37 @@ const ShipwreckExplorer = () => {
     </div>
   );
 
-  const MemoizedMDEditor = React.memo(({ value, onChange, colorMode, wreckId }) => (
-    <div data-color-mode={colorMode}>
-      <MDEditor
-        key={`editor-${wreckId}`}
-        value={value}
-        onChange={onChange}
-        preview="edit"
-        height={300}
-        visibleDragbar={false}
-      />
-    </div>
-  ));
+  const NoteEditor = React.memo(({ initialValue, onSave, onCancel, colorMode, currentTheme, t }) => {
+    const [localNoteText, setLocalNoteText] = useState(initialValue);
+
+    return (
+      <div className="space-y-2">
+        <div data-color-mode={colorMode}>
+          <MDEditor
+            value={localNoteText}
+            onChange={(value) => setLocalNoteText(value || '')}
+            preview="edit"
+            height={300}
+            visibleDragbar={false}
+          />
+        </div>
+        <div className="flex space-x-2">
+          <button
+            onClick={() => onSave(localNoteText)}
+            className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
+          >
+            {t.save}
+          </button>
+          <button
+            onClick={onCancel}
+            className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}
+          >
+            {t.cancel}
+          </button>
+        </div>
+      </div>
+    );
+  });
 
   const Sidebar = () => (
     <div className={`sidebar w-96 ${currentTheme.cardBg} border-l ${currentTheme.border} p-6 overflow-y-auto`}>
@@ -2610,28 +2623,14 @@ const ShipwreckExplorer = () => {
             {notesExpanded && (
               <>
                 {editingNote ? (
-                  <div className="space-y-2">
-                    <MemoizedMDEditor
-                      value={noteText}
-                      onChange={handleNoteChange}
-                      colorMode={theme === 'dark' || theme === 'solarizedDark' || theme === 'solarizedGruvbox' ? 'dark' : 'light'}
-                      wreckId={selectedWreck?.id}
-                    />
-                    <div className="flex space-x-2">
-                      <button
-                        onClick={saveNote}
-                        className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
-                      >
-                        {t.save}
-                      </button>
-                      <button
-                        onClick={() => setEditingNote(false)}
-                        className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}
-                      >
-                        {t.cancel}
-                      </button>
-                    </div>
-                  </div>
+                  <NoteEditor
+                    initialValue={selectedWreck.userNote || ''}
+                    onSave={saveNote}
+                    onCancel={() => setEditingNote(false)}
+                    colorMode={theme === 'dark' || theme === 'solarizedDark' || theme === 'solarizedGruvbox' ? 'dark' : 'light'}
+                    currentTheme={currentTheme}
+                    t={t}
+                  />
                 ) : (
                   <div className={`${currentTheme.textSecondary} text-sm min-h-[2rem] p-2 border ${currentTheme.border} rounded-lg`}>
                     {selectedWreck.userNote ? (
