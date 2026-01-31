@@ -250,7 +250,7 @@ const ShipwreckExplorer = () => {
       windSpeed: 'Vindhastighet',
       visibility: 'Sikt',
       weatherUnavailable: 'Väderdata ej tillgänglig',
-      tideInfo: 'Tidvattnesinformation',
+      tideInfo: 'Tidvatten',
       waterLevel: 'Vattennivå',
       routePlanning: 'Ruttplanering',
       addToRoute: 'Lägg till i rutt',
