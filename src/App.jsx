@@ -781,15 +781,25 @@ const ShipwreckExplorer = () => {
     }
   };
 
+  const padYear = (year) => {
+    if (year === null || year === undefined || year === '') {
+      return null;
+    }
+    return String(year).padStart(4, '0');
+  };
+
   const formatYear = (yearStart, yearEnd) => {
     if ((yearStart === null || yearStart === undefined || yearStart === '') &&
         (yearEnd === null || yearEnd === undefined || yearEnd === '')) {
       return t.unknown;
     }
+    const paddedStart = padYear(yearStart);
+    const paddedEnd = padYear(yearEnd);
+
     if (yearStart === yearEnd || !yearEnd) {
-      return yearStart || t.unknown;
+      return paddedStart || t.unknown;
     }
-    return `${yearStart}–${yearEnd}`;
+    return `${paddedStart}–${paddedEnd}`;
   };
 
   const formatDepth = (depth) => {
