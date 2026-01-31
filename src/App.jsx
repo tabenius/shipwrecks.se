@@ -471,7 +471,35 @@ const ShipwreckExplorer = () => {
 
       await cssLoaded;
       await jsLoaded;
-      
+
+      // Load Leaflet MarkerCluster after Leaflet is loaded
+      const markerClusterCss1 = new Promise((resolve) => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.css';
+        link.onload = resolve;
+        document.head.appendChild(link);
+      });
+
+      const markerClusterCss2 = new Promise((resolve) => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.css';
+        link.onload = resolve;
+        document.head.appendChild(link);
+      });
+
+      const markerClusterJs = new Promise((resolve) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js';
+        script.onload = resolve;
+        document.head.appendChild(script);
+      });
+
+      await markerClusterCss1;
+      await markerClusterCss2;
+      await markerClusterJs;
+
       setTimeout(() => {
         setLeafletLoaded(true);
       }, 100);
@@ -2916,7 +2944,7 @@ const ShipwreckExplorer = () => {
               </button>
               {desktopMoreOpen && (
                 <div
-                  className={`absolute right-0 top-full mt-1 w-56 rounded-lg border shadow-xl ${currentTheme.border} ${currentTheme.cardBg} z-[100]`}
+                  className={`absolute right-0 top-full mt-1 w-56 rounded-lg border shadow-xl ${currentTheme.border} ${currentTheme.cardBg} z-[1000]`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="p-2 space-y-2">
@@ -3046,7 +3074,7 @@ const ShipwreckExplorer = () => {
 
           {/* Backdrop to close desktop more menu */}
           {desktopMoreOpen && (
-            <div className="fixed inset-0 z-[99]" onClick={() => setDesktopMoreOpen(false)} />
+            <div className="fixed inset-0 z-[999]" onClick={() => setDesktopMoreOpen(false)} />
           )}
 
           {/* Mobile buttons */}
