@@ -128,10 +128,12 @@
 .w-md-editor-fullscreen {
   background-color: #ffffff !important;
   z-index: 9999 !important;
+  color: #000000 !important;
 }
 
 [data-color-mode="dark"] .w-md-editor-fullscreen {
   background-color: #1a1a1a !important;
+  color: #ffffff !important;
 }
 
 .w-md-editor-fullscreen .w-md-editor-toolbar {
@@ -146,14 +148,18 @@
 
 .w-md-editor-fullscreen .w-md-editor-content,
 .w-md-editor-fullscreen .w-md-editor-text-pre,
-.w-md-editor-fullscreen .w-md-editor-text-input {
+.w-md-editor-fullscreen .w-md-editor-text-input,
+.w-md-editor-fullscreen .w-md-editor-text,
+.w-md-editor-fullscreen textarea {
   background-color: #ffffff !important;
   color: #000000 !important;
 }
 
 [data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-content,
 [data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-text-pre,
-[data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-text-input {
+[data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-text-input,
+[data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-text,
+[data-color-mode="dark"] .w-md-editor-fullscreen textarea {
   background-color: #1a1a1a !important;
   color: #ffffff !important;
 }
@@ -165,5 +171,17 @@
 
 [data-color-mode="dark"] .w-md-editor-fullscreen .wmde-markdown {
   background-color: #1a1a1a !important;
+  color: #ffffff !important;
+}
+
+.w-md-editor-fullscreen .wmde-markdown * {
+  color: inherit !important;
+}
+
+.w-md-editor-fullscreen .w-md-editor-toolbar button {
+  color: #000000 !important;
+}
+
+[data-color-mode="dark"] .w-md-editor-fullscreen .w-md-editor-toolbar button {
   color: #ffffff !important;
 }
