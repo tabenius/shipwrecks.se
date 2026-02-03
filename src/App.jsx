@@ -592,7 +592,7 @@ const ShipwreckExplorer = () => {
     const fetchWrecks = async () => {
       try {
         setWrecksLoading(true);
-        const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+        const API_URL = import.meta.env.VITE_API_URL || 'https://wreck.survivors.se';
         const response = await fetch(`${API_URL}/api/wrecks`);
         if (!response.ok) {
           throw new Error('Failed to fetch wrecks from server');
