@@ -853,8 +853,8 @@ const ALLOWED_SERVER_FILES = [
   'import.csv'
 ];
 
-// Import from server file
-app.post('/api/import/server', async (req, res) => {
+// Import from server file (admin only)
+app.post('/api/import/server', requireAuth, requireAdmin, async (req, res) => {
   try {
     const { filename, delimiter = ',' } = req.body;
 
