@@ -781,25 +781,32 @@ const ShipwreckExplorer = () => {
     }
   };
 
-  const padYear = (year) => {
+  const isValidYear = (year) => {
     if (year === null || year === undefined || year === '') {
-      return null;
+      return false;
     }
-    return String(year).padStart(4, '0');
+    const yearStr = String(year);
+    // Year must be exactly 4 digits
+    return /^\d{4}$/.test(yearStr);
   };
 
   const formatYear = (yearStart, yearEnd) => {
-    if ((yearStart === null || yearStart === undefined || yearStart === '') &&
-        (yearEnd === null || yearEnd === undefined || yearEnd === '')) {
+    const validStart = isValidYear(yearStart);
+    const validEnd = isValidYear(yearEnd);
+
+    if (!validStart && !validEnd) {
       return t.unknown;
     }
-    const paddedStart = padYear(yearStart);
-    const paddedEnd = padYear(yearEnd);
 
-    if (yearStart === yearEnd || !yearEnd) {
-      return paddedStart || t.unknown;
+    if (!validEnd || yearStart === yearEnd) {
+      return validStart ? String(yearStart) : t.unknown;
     }
-    return `${paddedStart}–${paddedEnd}`;
+
+    if (!validStart) {
+      return String(yearEnd);
+    }
+
+    return `${yearStart}–${yearEnd}`;
   };
 
   const formatDepth = (depth) => {
@@ -2273,17 +2280,21 @@ const ShipwreckExplorer = () => {
                 <div className="flex space-x-2">
                   <input
                     type="number"
+                    min="1000"
+                    max="9999"
                     value={editValues.yearStart || ''}
                     onChange={(e) => setEditValues({ ...editValues, yearStart: e.target.value })}
-                    placeholder="Start"
+                    placeholder="1588 (4 digits)"
                     className={`flex-1 p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
                   />
                   <span className={`${currentTheme.text} self-center`}>–</span>
                   <input
                     type="number"
+                    min="1000"
+                    max="9999"
                     value={editValues.yearEnd || ''}
                     onChange={(e) => setEditValues({ ...editValues, yearEnd: e.target.value })}
-                    placeholder="End"
+                    placeholder="1628 (4 digits)"
                     className={`flex-1 p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
                   />
                 </div>
@@ -2291,8 +2302,35 @@ const ShipwreckExplorer = () => {
                   <button
                     onClick={() => {
                       if (selectedWreck) {
-                        const yearStart = editValues.yearStart ? parseInt(editValues.yearStart) : null;
-                        const yearEnd = editValues.yearEnd ? parseInt(editValues.yearEnd) : yearStart;
+                        // Validate years are 4 digits
+                        let yearStart = null;
+                        let yearEnd = null;
+
+                        if (editValues.yearStart) {
+                          const yearStartStr = String(editValues.yearStart);
+                          if (/^\d{4}$/.test(yearStartStr)) {
+                            yearStart = parseInt(editValues.yearStart);
+                          } else {
+                            alert('Year start must be exactly 4 digits (e.g., 1588)');
+                            return;
+                          }
+                        }
+
+                        if (editValues.yearEnd) {
+                          const yearEndStr = String(editValues.yearEnd);
+                          if (/^\d{4}$/.test(yearEndStr)) {
+                            yearEnd = parseInt(editValues.yearEnd);
+                          } else {
+                            alert('Year end must be exactly 4 digits (e.g., 1628)');
+                            return;
+                          }
+                        }
+
+                        // If only yearStart provided, set yearEnd to same
+                        if (yearStart && !yearEnd) {
+                          yearEnd = yearStart;
+                        }
+
                         const updatedWrecks = wrecks.map(wreck =>
                           wreck.id === selectedWreck.id ? { ...wreck, yearStart, yearEnd } : wreck
                         );
