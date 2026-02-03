@@ -23,6 +23,9 @@ const ShipwreckExplorer = () => {
   const [routePlanningMode, setRoutePlanningMode] = useState(false);
   const [selectedRouteWrecks, setSelectedRouteWrecks] = useState([]);
   const [routeName, setRouteName] = useState('');
+  const [savedRoutes, setSavedRoutes] = useState([]);
+  const [loadRouteModalOpen, setLoadRouteModalOpen] = useState(false);
+  const [loadingRoutes, setLoadingRoutes] = useState(false);
   const [showAddExternalImage, setShowAddExternalImage] = useState(false);
   const [showAddDocLink, setShowAddDocLink] = useState(false);
   const [newExternalImage, setNewExternalImage] = useState({ url: '', title: '', source: '' });
@@ -87,7 +90,7 @@ const ShipwreckExplorer = () => {
     const fetchWeather = async () => {
       setWeatherLoading(true);
       try {
-        const response = await fetch(`http://localhost:3001/api/weather/${selectedWreck.id}`);
+        const response = await fetch(`${API_URL}/api/weather/${selectedWreck.id}`);
         if (response.ok) {
           const data = await response.json();
           setWeatherData(data.weather);
@@ -106,7 +109,7 @@ const ShipwreckExplorer = () => {
     const fetchTide = async () => {
       setTideLoading(true);
       try {
-        const response = await fetch(`http://localhost:3001/api/tide/${selectedWreck.id}`);
+        const response = await fetch(`${API_URL}/api/tide/${selectedWreck.id}`);
         if (response.ok) {
           const data = await response.json();
           setTideData(data.tide);
@@ -580,7 +583,7 @@ const ShipwreckExplorer = () => {
     }
 
     try {
-      const response = await fetch('http://localhost:3001/api/routes', {
+      const response = await fetch(`${API_URL}/api/routes`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -603,6 +606,36 @@ const ShipwreckExplorer = () => {
     }
   };
 
+  const fetchSavedRoutes = async () => {
+    if (!currentUser) {
+      alert('Please log in to view saved routes');
+      return;
+    }
+
+    setLoadingRoutes(true);
+    try {
+      const response = await fetch(`${API_URL}/api/routes/user/${currentUser.id}`);
+      if (response.ok) {
+        const data = await response.json();
+        setSavedRoutes(data.routes || []);
+        setLoadRouteModalOpen(true);
+      } else {
+        alert('Failed to load saved routes');
+      }
+    } catch (error) {
+      console.error('Fetch routes error:', error);
+      alert('Failed to load saved routes');
+    } finally {
+      setLoadingRoutes(false);
+    }
+  };
+
+  const loadRoute = (route) => {
+    setRouteName(route.name);
+    setSelectedRouteWrecks(route.wreck_ids || []);
+    setLoadRouteModalOpen(false);
+  };
+
   const exportRouteGPX = async () => {
     if (selectedRouteWrecks.length === 0) {
       alert('Please add at least one wreck to the route');
@@ -612,7 +645,7 @@ const ShipwreckExplorer = () => {
     try {
       const routeWrecks = selectedRouteWrecks.map(id => wrecks.find(w => w.id === id)).filter(w => w);
 
-      const response = await fetch('http://localhost:3001/api/export/gpx', {
+      const response = await fetch(`${API_URL}/api/export/gpx`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -660,7 +693,7 @@ const ShipwreckExplorer = () => {
     ];
 
     try {
-      const response = await fetch(`http://localhost:3001/api/wrecks/${selectedWreck.id}/external-resources`, {
+      const response = await fetch(`${API_URL}/api/wrecks/${selectedWreck.id}/external-resources`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ externalImages: updatedExternalImages })
@@ -699,7 +732,7 @@ const ShipwreckExplorer = () => {
     ];
 
     try {
-      const response = await fetch(`http://localhost:3001/api/wrecks/${selectedWreck.id}/external-resources`, {
+      const response = await fetch(`${API_URL}/api/wrecks/${selectedWreck.id}/external-resources`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ documentationLinks: updatedDocLinks })
@@ -723,7 +756,7 @@ const ShipwreckExplorer = () => {
     const updatedExternalImages = selectedWreck.external_images.filter((_, i) => i !== index);
 
     try {
-      const response = await fetch(`http://localhost:3001/api/wrecks/${selectedWreck.id}/external-resources`, {
+      const response = await fetch(`${API_URL}/api/wrecks/${selectedWreck.id}/external-resources`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ externalImages: updatedExternalImages })
@@ -741,7 +774,7 @@ const ShipwreckExplorer = () => {
     const updatedDocLinks = selectedWreck.documentation_links.filter((_, i) => i !== index);
 
     try {
-      const response = await fetch(`http://localhost:3001/api/wrecks/${selectedWreck.id}/external-resources`, {
+      const response = await fetch(`${API_URL}/api/wrecks/${selectedWreck.id}/external-resources`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ documentationLinks: updatedDocLinks })
@@ -975,7 +1008,7 @@ const ShipwreckExplorer = () => {
 
   const exportGPX = async () => {
     try {
-      const response = await fetch('http://localhost:3001/api/export/gpx', {
+      const response = await fetch('${API_URL}/api/export/gpx', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1026,7 +1059,7 @@ const ShipwreckExplorer = () => {
       const formData = new FormData();
       formData.append('file', file);
 
-      const response = await fetch('http://localhost:3001/api/import/gpx', {
+      const response = await fetch('${API_URL}/api/import/gpx', {
         method: 'POST',
         body: formData
       });
@@ -3052,6 +3085,41 @@ const ShipwreckExplorer = () => {
         t={t}
       />
 
+      {/* Load Saved Routes Modal */}
+      {loadRouteModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000]" onClick={() => setLoadRouteModalOpen(false)}>
+          <div className={`${currentTheme.cardBg} ${currentTheme.text} rounded-lg shadow-xl p-6 w-96 mx-4`} onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold">{t.loadSavedRoutes}</h2>
+              <button onClick={() => setLoadRouteModalOpen(false)} className={`p-1 rounded ${currentTheme.buttonSecondary}`}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-2 max-h-80 overflow-y-auto">
+              {savedRoutes.length === 0 ? (
+                <p className={`text-sm ${currentTheme.textSecondary} text-center py-4`}>
+                  {t.noSavedRoutes}
+                </p>
+              ) : (
+                savedRoutes.map(route => (
+                  <button
+                    key={route.id}
+                    onClick={() => loadRoute(route)}
+                    className={`w-full text-left p-3 rounded-lg border ${currentTheme.border} hover:bg-opacity-50 hover:${currentTheme.cardBg}`}
+                  >
+                    <div className="font-medium">{route.name}</div>
+                    <div className={`text-xs ${currentTheme.textSecondary}`}>
+                      {route.wreck_ids?.length || 0} waypoints
+                      {route.created_at && ` • ${new Date(route.created_at).toLocaleDateString()}`}
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {csvImportModalOpen && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000]" onClick={() => { if (!csvModalJustOpened.current) setCsvImportModalOpen(false); }}>
           <div className={`${currentTheme.cardBg} ${currentTheme.text} rounded-lg shadow-xl p-6 w-80 mx-4`} onClick={e => e.stopPropagation()}>
@@ -3121,7 +3189,18 @@ const ShipwreckExplorer = () => {
               <div className="space-y-3">
                 {/* Route Name Input */}
                 <div>
-                  <label className={`text-xs ${currentTheme.textSecondary}`}>{t.routeName}</label>
+                  <div className="flex justify-between items-center">
+                    <label className={`text-xs ${currentTheme.textSecondary}`}>{t.routeName}</label>
+                    {currentUser && (
+                      <button
+                        onClick={fetchSavedRoutes}
+                        disabled={loadingRoutes}
+                        className={`text-xs ${currentTheme.textSecondary} hover:${currentTheme.text} underline`}
+                      >
+                        {loadingRoutes ? '...' : t.loadRoute}
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="text"
                     value={routeName}
