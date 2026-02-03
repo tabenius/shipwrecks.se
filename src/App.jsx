@@ -7,9 +7,17 @@ import logger from './utils/logger';
 import { validateImportData } from './utils/validation';
 import translations from './i18n/translations';
 import { useAuth } from './hooks/useAuth';
-import { LoginModal } from './components/LoginModal';
 import { API_URL } from './utils/config';
 import { calculateDistance, formatDistance } from './utils/distance';
+import {
+  LoginModal,
+  NoteEditor,
+  WeatherWidget,
+  TideWidget,
+  HelpModal,
+  RoutePlanningPanel,
+  LoadRoutesModal
+} from './components';
 
 const ShipwreckExplorer = () => {
   const [showSplash, setShowSplash] = useState(true);
@@ -1788,38 +1796,7 @@ const ShipwreckExplorer = () => {
     </div>
   );
 
-  const NoteEditor = React.memo(({ initialValue, onSave, onCancel, colorMode, currentTheme, t }) => {
-    const [localNoteText, setLocalNoteText] = useState(initialValue);
-
-    return (
-      <div className="space-y-2">
-        <div data-color-mode={colorMode}>
-          <MDEditor
-            value={localNoteText}
-            onChange={(value) => setLocalNoteText(value || '')}
-            preview="edit"
-            height={300}
-            visibleDragbar={false}
-            extraCommands={[]}
-          />
-        </div>
-        <div className="flex space-x-2">
-          <button
-            onClick={() => onSave(localNoteText)}
-            className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
-          >
-            {t.save}
-          </button>
-          <button
-            onClick={onCancel}
-            className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}
-          >
-            {t.cancel}
-          </button>
-        </div>
-      </div>
-    );
-  });
+  // NoteEditor is now imported from ./components/NoteEditor
 
   const Sidebar = () => (
     <div className={`sidebar w-96 ${currentTheme.cardBg} border-l ${currentTheme.border} p-6 overflow-y-auto`}>
@@ -2128,69 +2105,20 @@ const ShipwreckExplorer = () => {
           </div>
 
           {/* Weather Information */}
-          <div>
-            <h4 className={`font-semibold ${currentTheme.text} mb-2`}>{t.currentWeather}</h4>
-            {weatherLoading ? (
-              <p className={`${currentTheme.textSecondary} text-sm`}>Loading weather...</p>
-            ) : weatherData ? (
-              <div className={`${currentTheme.cardBg} border ${currentTheme.border} rounded-lg p-3 space-y-2`}>
-                {weatherData.temperature !== null && (
-                  <div className="flex justify-between items-center">
-                    <span className={`${currentTheme.textSecondary} text-sm`}>{t.temperature}</span>
-                    <span className={`${currentTheme.text} font-medium`}>{weatherData.temperature}°C</span>
-                  </div>
-                )}
-                {weatherData.windSpeed !== null && (
-                  <div className="flex justify-between items-center">
-                    <span className={`${currentTheme.textSecondary} text-sm`}>{t.windSpeed}</span>
-                    <span className={`${currentTheme.text} font-medium`}>
-                      {weatherData.windSpeed} m/s
-                      {weatherData.windDirection !== null && ` (${weatherData.windDirection}°)`}
-                    </span>
-                  </div>
-                )}
-                {weatherData.visibility !== null && (
-                  <div className="flex justify-between items-center">
-                    <span className={`${currentTheme.textSecondary} text-sm`}>{t.visibility}</span>
-                    <span className={`${currentTheme.text} font-medium`}>{weatherData.visibility} km</span>
-                  </div>
-                )}
-                {weatherData.cached && (
-                  <p className={`${currentTheme.textSecondary} text-xs italic`}>
-                    {weatherData.expired ? '⚠️ Data may be outdated' : 'Cached data'}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className={`${currentTheme.textSecondary} text-sm`}>{t.weatherUnavailable}</p>
-            )}
-          </div>
+          <WeatherWidget
+            weatherData={weatherData}
+            isLoading={weatherLoading}
+            theme={currentTheme}
+            t={t}
+          />
 
           {/* Tide Information */}
-          <div>
-            <h4 className={`font-semibold ${currentTheme.text} mb-2`}>{t.tideInfo}</h4>
-            {tideLoading ? (
-              <p className={`${currentTheme.textSecondary} text-sm`}>Loading tide data...</p>
-            ) : tideData && tideData.available ? (
-              <div className={`${currentTheme.cardBg} border ${currentTheme.border} rounded-lg p-3 space-y-2`}>
-                <div className="flex justify-between items-center">
-                  <span className={`${currentTheme.textSecondary} text-sm`}>{t.waterLevel}</span>
-                  <span className={`${currentTheme.text} font-medium`}>
-                    {tideData.waterLevel} {tideData.unit}
-                  </span>
-                </div>
-                {tideData.station && (
-                  <p className={`${currentTheme.textSecondary} text-xs`}>
-                    Station: {tideData.station.name} ({tideData.station.distance} km away)
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className={`${currentTheme.textSecondary} text-sm`}>
-                {tideData?.message || 'Tide data unavailable'}
-              </p>
-            )}
-          </div>
+          <TideWidget
+            tideData={tideData}
+            isLoading={tideLoading}
+            theme={currentTheme}
+            t={t}
+          />
 
           {userLocation && (
             <div>
@@ -2298,7 +2226,7 @@ const ShipwreckExplorer = () => {
                     onSave={saveNote}
                     onCancel={() => setEditingNote(false)}
                     colorMode={theme === 'dark' || theme === 'solarizedDark' || theme === 'solarizedGruvbox' ? 'dark' : 'light'}
-                    currentTheme={currentTheme}
+                    theme={currentTheme}
                     t={t}
                   />
                 ) : (
@@ -3029,51 +2957,12 @@ const ShipwreckExplorer = () => {
         </div>
       )}
 
-      {helpVisible && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000]" onClick={() => setHelpVisible(false)}>
-          <div className={`${currentTheme.cardBg} ${currentTheme.text} rounded-lg shadow-xl p-6 max-w-md mx-4`} onClick={e => e.stopPropagation()}>
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">{t.keyboardShortcuts}</h2>
-              <button onClick={() => setHelpVisible(false)} className={`p-1 rounded ${currentTheme.buttonSecondary}`}>
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-3 text-sm">
-              <div>
-                <h3 className="font-semibold mb-1">{t.navigation}</h3>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1 ${currentTheme.textSecondary}">
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">h</kbd> {t.panLeft}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">l</kbd> {t.panRight}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">k</kbd> {t.panUp}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">j</kbd> {t.panDown}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">+</kbd> {t.zoomIn}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">-</kbd> {t.zoomOut}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">g</kbd> {t.goToGps}</span>
-                </div>
-              </div>
-              <div>
-                <h3 className="font-semibold mb-1">{t.mapLayers}</h3>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">m</kbd> {t.toggleLayers}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">1</kbd> OpenStreetMap</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">2</kbd> Lantmäteriet</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">3</kbd> {t.navigation}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">4</kbd> Terrain</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">5</kbd> Satellite</span>
-                </div>
-              </div>
-              <div>
-                <h3 className="font-semibold mb-1">{t.general}</h3>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">/</kbd> {t.searchKey}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">?</kbd> {t.thisHelp}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">Esc</kbd> {t.closeOverlay}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <HelpModal
+        isOpen={helpVisible}
+        onClose={() => setHelpVisible(false)}
+        theme={currentTheme}
+        t={t}
+      />
 
       <LoginModal
         isOpen={loginModalOpen}
@@ -3085,40 +2974,14 @@ const ShipwreckExplorer = () => {
         t={t}
       />
 
-      {/* Load Saved Routes Modal */}
-      {loadRouteModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000]" onClick={() => setLoadRouteModalOpen(false)}>
-          <div className={`${currentTheme.cardBg} ${currentTheme.text} rounded-lg shadow-xl p-6 w-96 mx-4`} onClick={e => e.stopPropagation()}>
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">{t.loadSavedRoutes}</h2>
-              <button onClick={() => setLoadRouteModalOpen(false)} className={`p-1 rounded ${currentTheme.buttonSecondary}`}>
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-2 max-h-80 overflow-y-auto">
-              {savedRoutes.length === 0 ? (
-                <p className={`text-sm ${currentTheme.textSecondary} text-center py-4`}>
-                  {t.noSavedRoutes}
-                </p>
-              ) : (
-                savedRoutes.map(route => (
-                  <button
-                    key={route.id}
-                    onClick={() => loadRoute(route)}
-                    className={`w-full text-left p-3 rounded-lg border ${currentTheme.border} hover:bg-opacity-50 hover:${currentTheme.cardBg}`}
-                  >
-                    <div className="font-medium">{route.name}</div>
-                    <div className={`text-xs ${currentTheme.textSecondary}`}>
-                      {route.wreck_ids?.length || 0} waypoints
-                      {route.created_at && ` • ${new Date(route.created_at).toLocaleDateString()}`}
-                    </div>
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <LoadRoutesModal
+        isOpen={loadRouteModalOpen}
+        onClose={() => setLoadRouteModalOpen(false)}
+        routes={savedRoutes}
+        onLoadRoute={loadRoute}
+        theme={currentTheme}
+        t={t}
+      />
 
       {csvImportModalOpen && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000]" onClick={() => { if (!csvModalJustOpened.current) setCsvImportModalOpen(false); }}>
@@ -3175,120 +3038,24 @@ const ShipwreckExplorer = () => {
 
           {/* Route Planning Panel */}
           {routePlanningMode && currentView === 'map' && (
-            <div className={`absolute bottom-4 left-4 w-80 ${currentTheme.cardBg} border ${currentTheme.border} rounded-lg shadow-xl p-4 z-[1000]`}>
-              <div className="flex justify-between items-center mb-3">
-                <h3 className={`font-bold ${currentTheme.text}`}>{t.routePlanning}</h3>
-                <button
-                  onClick={() => setRoutePlanningMode(false)}
-                  className={`p-1 rounded ${currentTheme.buttonSecondary}`}
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                {/* Route Name Input */}
-                <div>
-                  <div className="flex justify-between items-center">
-                    <label className={`text-xs ${currentTheme.textSecondary}`}>{t.routeName}</label>
-                    {currentUser && (
-                      <button
-                        onClick={fetchSavedRoutes}
-                        disabled={loadingRoutes}
-                        className={`text-xs ${currentTheme.textSecondary} hover:${currentTheme.text} underline`}
-                      >
-                        {loadingRoutes ? '...' : t.loadRoute}
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    type="text"
-                    value={routeName}
-                    onChange={(e) => setRouteName(e.target.value)}
-                    placeholder="My Dive Route"
-                    className={`w-full mt-1 p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
-                  />
-                </div>
-
-                {/* Selected Wrecks List */}
-                <div>
-                  <div className="flex justify-between items-center mb-2">
-                    <span className={`text-xs ${currentTheme.textSecondary}`}>
-                      Wrecks: {selectedRouteWrecks.length}
-                    </span>
-                    {selectedRouteWrecks.length > 0 && (
-                      <span className={`text-xs ${currentTheme.textSecondary}`}>
-                        {t.totalDistance}: {calculateTotalRouteDistance(selectedRouteWrecks).toFixed(2)} km
-                      </span>
-                    )}
-                  </div>
-
-                  {selectedRouteWrecks.length > 0 && (
-                    <div className={`max-h-32 overflow-y-auto space-y-1 p-2 border ${currentTheme.border} rounded`}>
-                      {selectedRouteWrecks.map((wreckId, index) => {
-                        const wreck = wrecks.find(w => w.id === wreckId);
-                        return wreck ? (
-                          <div key={wreckId} className="flex justify-between items-center text-sm">
-                            <span className={currentTheme.text}>{index + 1}. {wreck.name}</span>
-                            <button
-                              onClick={() => removeWreckFromRoute(wreckId)}
-                              className={`p-1 rounded ${currentTheme.buttonSecondary}`}
-                              title={t.removeFromRoute}
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </div>
-                        ) : null;
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Action Buttons */}
-                <div className="space-y-2">
-                  {selectedRouteWrecks.length >= 2 && (
-                    <button
-                      onClick={optimizeRouteOrder}
-                      className={`w-full px-3 py-2 rounded-lg text-sm ${currentTheme.buttonSecondary}`}
-                    >
-                      {t.optimizeRoute}
-                    </button>
-                  )}
-
-                  {selectedRouteWrecks.length > 0 && (
-                    <>
-                      <button
-                        onClick={saveRoute}
-                        className={`w-full px-3 py-2 rounded-lg text-sm text-white ${currentTheme.button}`}
-                      >
-                        {t.saveRoute}
-                      </button>
-
-                      <button
-                        onClick={exportRouteGPX}
-                        className={`w-full px-3 py-2 rounded-lg text-sm ${currentTheme.buttonSecondary}`}
-                      >
-                        {t.exportRouteGPX}
-                      </button>
-
-                      <button
-                        onClick={clearRoute}
-                        className={`w-full px-3 py-2 rounded-lg text-sm ${currentTheme.buttonSecondary}`}
-                      >
-                        {t.clearRoute}
-                      </button>
-                    </>
-                  )}
-                </div>
-
-                {/* Instructions */}
-                {selectedRouteWrecks.length === 0 && (
-                  <p className={`text-xs ${currentTheme.textSecondary} italic`}>
-                    Click wrecks on the map to add them to your route
-                  </p>
-                )}
-              </div>
-            </div>
+            <RoutePlanningPanel
+              routeName={routeName}
+              onRouteNameChange={setRouteName}
+              selectedWreckIds={selectedRouteWrecks}
+              wrecks={wrecks}
+              currentUser={currentUser}
+              loadingRoutes={loadingRoutes}
+              onClose={() => setRoutePlanningMode(false)}
+              onLoadRoutes={fetchSavedRoutes}
+              onRemoveWreck={removeWreckFromRoute}
+              onOptimize={optimizeRouteOrder}
+              onSave={saveRoute}
+              onExportGPX={exportRouteGPX}
+              onClear={clearRoute}
+              calculateTotalDistance={calculateTotalRouteDistance}
+              theme={currentTheme}
+              t={t}
+            />
           )}
         </div>
 
