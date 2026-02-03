@@ -1,99 +1,96 @@
-/* Print stylesheet for Swedish Shipwreck Explorer */
-/* Optimized for clean PDF export of wreck details only */
+/**
+ * Print Stylesheet for Swedish Shipwreck Explorer
+ *
+ * Optimizes wreck details for printing/PDF export
+ * Hides navigation, map, and interactive elements
+ */
 
 @media print {
-  /* Reset body and root */
-  body,
-  html,
-  #root {
-    width: 100% !important;
-    height: auto !important;
-    overflow: visible !important;
-    background: white !important;
-    color: black !important;
-  }
-
-  /* Hide header completely */
-  header {
+  /* Hide all navigation and interactive elements */
+  .header,
+  .map-container,
+  .sidebar-buttons,
+  button,
+  .floating-button,
+  input[type="file"],
+  input[type="text"],
+  input[type="search"],
+  textarea,
+  select {
     display: none !important;
   }
 
-  /* Hide everything except the sidebar */
-  #root > div > div.flex.flex-1.overflow-hidden > div:first-child {
-    display: none !important;
-  }
-
-  /* Show and style the sidebar */
+  /* Ensure sidebar takes full width and is visible */
   .sidebar {
-    display: block !important;
     position: static !important;
     width: 100% !important;
     max-width: 100% !important;
     height: auto !important;
     overflow: visible !important;
+    box-shadow: none !important;
     border: none !important;
-    border-left: none !important;
-    padding: 20pt !important;
-    margin: 0 !important;
+    padding: 0 !important;
   }
 
-  /* Hide buttons in sidebar */
-  .sidebar button,
-  .sidebar [role="button"] {
-    display: none !important;
-  }
-
-  /* Hide input elements */
-  .sidebar input[type="file"],
-  .sidebar input[type="checkbox"],
-  .sidebar input[type="radio"] {
-    display: none !important;
-  }
-
-  /* Typography for print */
+  /* Reset body for print */
   body {
     font-size: 12pt;
     line-height: 1.5;
-    font-family: Georgia, serif;
+    color: #000;
+    background: #fff;
+    margin: 0;
+    padding: 0;
   }
 
-  h1,
-  h2,
-  h3,
-  h4 {
-    page-break-after: avoid;
-    font-weight: bold;
-    color: black !important;
-  }
-
+  /* Typography for print */
   h1 {
     font-size: 24pt;
+    margin-top: 0;
     margin-bottom: 12pt;
+    page-break-after: avoid;
   }
 
   h2 {
     font-size: 18pt;
-    margin-bottom: 10pt;
+    margin-top: 16pt;
+    margin-bottom: 8pt;
+    page-break-after: avoid;
   }
 
-  h3,
-  h4 {
+  h3 {
     font-size: 14pt;
-    margin-bottom: 8pt;
+    margin-top: 12pt;
+    margin-bottom: 6pt;
+    page-break-after: avoid;
   }
 
   p {
-    font-size: 12pt;
-    margin-bottom: 6pt;
-    color: black !important;
+    margin: 6pt 0;
+    orphans: 3;
+    widows: 3;
   }
 
-  /* Labels and secondary text */
-  [class*="text-xs"],
-  [class*="textSecondary"],
-  label {
-    font-size: 10pt !important;
-    color: #666 !important;
+  /* Lists */
+  ul, ol {
+    margin: 6pt 0;
+    padding-left: 20pt;
+  }
+
+  li {
+    margin: 3pt 0;
+  }
+
+  /* Links - show URL after link text */
+  a[href]:after {
+    content: " (" attr(href) ")";
+    font-size: 10pt;
+    color: #666;
+  }
+
+  /* Don't show URLs for internal anchors */
+  a[href^="#"]:after,
+  a[href^="javascript:"]:after {
+    content: "";
   }
 
   /* Images */
@@ -101,123 +98,94 @@
     max-width: 100%;
     height: auto;
     page-break-inside: avoid;
-    break-inside: avoid;
+    display: block;
+    margin: 8pt 0;
   }
 
-  /* Image grid for print */
-  [class*="grid"] {
-    display: block !important;
+  /* Tables (if any) */
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    page-break-inside: avoid;
+    margin: 8pt 0;
   }
 
-  [class*="grid"] > * {
-    margin-bottom: 10pt;
+  th, td {
+    border: 1pt solid #000;
+    padding: 4pt;
+    text-align: left;
   }
 
-  /* Prevent orphans and widows */
-  p,
-  div {
-    orphans: 3;
-    widows: 3;
+  th {
+    background-color: #f0f0f0;
+    font-weight: bold;
   }
 
-  /* Sections */
-  .space-y-4 > *,
-  [class*="space-y"] > * {
-    margin-bottom: 12pt !important;
+  /* Certification badges - ensure colors print */
+  .certification-badge {
+    border: 1pt solid #000;
+    padding: 4pt 8pt;
+    display: inline-block;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
-  /* Coordinates and data fields */
-  [class*="font-mono"] {
-    font-family: "Courier New", monospace;
-  }
-
-  /* Certification badges */
-  [class*="rounded-full"] {
-    border: 1px solid currentColor !important;
-    padding: 4pt 8pt !important;
-    display: inline-block !important;
-  }
-
-  /* Remove background colors */
-  * {
-    background: white !important;
-  }
-
-  /* Borders for structure */
-  div[class*="border"] {
-    border: 1px solid #ddd !important;
-    padding: 10pt !important;
-  }
-
-  /* Force black text for main content */
-  .sidebar * {
-    color: black !important;
-  }
-
-  /* Except for labels which can be gray */
-  .sidebar [class*="text-xs"],
-  .sidebar [class*="textSecondary"],
-  .sidebar label {
-    color: #666 !important;
-  }
-
-  /* Page breaks */
-  .page-break {
-    page-break-after: always;
-  }
-
-  /* Avoid breaking inside these elements */
-  .wreck-detail-section,
-  [class*="space-y"] > div {
+  /* Note content */
+  .note-content {
+    border-left: 3pt solid #000;
+    padding-left: 8pt;
+    margin: 8pt 0;
     page-break-inside: avoid;
   }
 
-  /* Print URL after external links */
-  a[href^="http"]:after {
-    content: " (" attr(href) ")";
-    font-size: 10pt;
-    color: #666;
+  /* Markdown content */
+  .markdown-content code {
+    font-family: monospace;
+    background-color: #f5f5f5;
+    padding: 1pt 3pt;
+    border: 1pt solid #ddd;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
-  /* Page settings */
+  .markdown-content pre {
+    background-color: #f5f5f5;
+    border: 1pt solid #ddd;
+    padding: 8pt;
+    overflow: visible;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    page-break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Weather and tide data */
+  .weather-info,
+  .tide-info {
+    border: 1pt solid #ccc;
+    padding: 8pt;
+    margin: 8pt 0;
+    page-break-inside: avoid;
+  }
+
+  /* Hide Lucide icons */
+  svg {
+    display: none !important;
+  }
+
+  /* Page setup */
   @page {
-    margin: 1.5cm;
+    margin: 2cm;
+    size: A4;
   }
 
-  /* Add print header */
-  .sidebar::before {
-    content: "Swedish Shipwreck Explorer - Wreck Report";
-    display: block !important;
-    font-size: 18pt;
-    font-weight: bold;
-    margin-bottom: 20pt;
-    padding-bottom: 10pt;
-    border-bottom: 2px solid #000;
-    color: black !important;
-    background: white !important;
+  @page :first {
+    margin-top: 1cm;
   }
 
-  /* Markdown content in notes */
-  .wmde-markdown,
-  .wmde-markdown * {
-    color: black !important;
-    background: white !important;
-  }
-
-  .wmde-markdown h1,
-  .wmde-markdown h2,
-  .wmde-markdown h3 {
-    margin-top: 12pt !important;
-    margin-bottom: 8pt !important;
-  }
-
-  .wmde-markdown code {
-    border: 1px solid #ddd !important;
-    padding: 2pt 4pt !important;
-  }
-
-  .wmde-markdown pre {
-    border: 1px solid #ddd !important;
-    padding: 10pt !important;
+  /* Avoid breaking after headings */
+  h1, h2, h3, h4, h5, h6 {
+    page-break-after: avoid;
   }
 }
