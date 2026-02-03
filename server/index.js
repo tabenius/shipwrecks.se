@@ -12,6 +12,7 @@ import bodyParser from 'body-parser';
 import crypto from 'crypto';
 import { fileTypeFromFile } from 'file-type';
 import { parseGPX, generateGPX, validateGPX } from './gpx.js';
+import bcrypt from 'bcrypt';
 
 // Database imports
 import { query as dbQuery, closePool } from './database.js';
@@ -359,6 +360,120 @@ const upload = multer({
     }
 
     cb(null, true);
+  }
+});
+
+// ============================================================================
+// AUTHENTICATION ROUTES
+// ============================================================================
+
+/**
+ * Login endpoint
+ * POST /api/auth/login
+ * Body: { username, password }
+ * Returns: { user: { id, username, displayName, groupId, isAdmin } }
+ */
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { username, password } = req.body;
+
+    if (!username || !password) {
+      return res.status(400).json({
+        error: 'Missing credentials',
+        code: 'MISSING_CREDENTIALS',
+        message: 'Username and password are required'
+      });
+    }
+
+    // Find user by username
+    const user = await usersRepo.findByUsername(username);
+
+    if (!user) {
+      // Use same error for both invalid username and password (security)
+      return res.status(401).json({
+        error: 'Invalid credentials',
+        code: 'INVALID_CREDENTIALS',
+        message: 'Invalid username or password'
+      });
+    }
+
+    // Verify password
+    const isValidPassword = await bcrypt.compare(password, user.password_hash);
+
+    if (!isValidPassword) {
+      return res.status(401).json({
+        error: 'Invalid credentials',
+        code: 'INVALID_CREDENTIALS',
+        message: 'Invalid username or password'
+      });
+    }
+
+    // Return user data (excluding password hash)
+    res.json({
+      user: {
+        id: user.id,
+        username: user.username,
+        displayName: user.display_name,
+        groupId: user.group_id,
+        isAdmin: user.is_admin || false
+      }
+    });
+
+  } catch (error) {
+    logger.error('Login error:', error);
+    res.status(500).json({
+      error: 'Login failed',
+      code: 'LOGIN_ERROR',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * Get current user info
+ * GET /api/auth/me
+ * Query: ?userId=...
+ * Returns: { user: { id, username, displayName, groupId, isAdmin } }
+ */
+app.get('/api/auth/me', async (req, res) => {
+  try {
+    const { userId } = req.query;
+
+    if (!userId) {
+      return res.status(401).json({
+        error: 'Not authenticated',
+        code: 'NOT_AUTHENTICATED',
+        message: 'No user session found'
+      });
+    }
+
+    const user = await usersRepo.findById(userId);
+
+    if (!user) {
+      return res.status(401).json({
+        error: 'Invalid user',
+        code: 'INVALID_USER',
+        message: 'User session is no longer valid'
+      });
+    }
+
+    res.json({
+      user: {
+        id: user.id,
+        username: user.username,
+        displayName: user.display_name,
+        groupId: user.group_id,
+        isAdmin: user.is_admin || false
+      }
+    });
+
+  } catch (error) {
+    logger.error('Get user error:', error);
+    res.status(500).json({
+      error: 'Failed to get user',
+      code: 'AUTH_ERROR',
+      message: error.message
+    });
   }
 });
 

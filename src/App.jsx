@@ -3,9 +3,13 @@ import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, S
 import MDEditor from '@uiw/react-md-editor';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
-import usersData from './data/users.json';
 import logger from './utils/logger';
 import { validateImportData } from './utils/validation';
+import translations from './i18n/translations';
+import { useAuth } from './hooks/useAuth';
+import { LoginModal } from './components/LoginModal';
+import { API_URL } from './utils/config';
+import { calculateDistance, formatDistance } from './utils/distance';
 
 const ShipwreckExplorer = () => {
   const [showSplash, setShowSplash] = useState(true);
@@ -41,243 +45,7 @@ const ShipwreckExplorer = () => {
   const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'en');
 
   // Translations
-  const translations = {
-    en: {
-      title: 'Swedish Shipwreck Explorer',
-      search: 'Search wrecks...',
-      wrecks: 'wrecks',
-      wreck: 'wreck',
-      gps: 'GPS',
-      gpsOn: 'GPS On',
-      layers: 'Layers',
-      theme: 'Theme',
-      filter: 'Filter',
-      view: 'View',
-      map: 'Map',
-      list: 'List',
-      allWrecks: 'All Wrecks',
-      starred: 'Starred',
-      withNotes: 'With Notes',
-      withoutNotes: 'Without Notes',
-      wreckDetails: 'Wreck Details',
-      name: 'Name',
-      yearSunk: 'Year Sunk',
-      yearRange: 'Year',
-      depth: 'Depth',
-      depthMeters: 'm',
-      coordinates: 'Coordinates',
-      copy: 'Copy',
-      copied: 'Copied!',
-      distanceFromYou: 'Distance from You',
-      description: 'Description',
-      additionalInfo: 'Additional Info',
-      myNotes: 'My Notes',
-      noNotes: 'No notes yet. Click Edit to add notes.',
-      images: 'Images',
-      upload: 'Upload',
-      save: 'Save',
-      cancel: 'Cancel',
-      edit: 'Edit',
-      unknown: 'Unknown',
-      addToFavorites: 'Add to favorites',
-      removeFromFavorites: 'Remove from favorites',
-      keyboardShortcuts: 'Keyboard Shortcuts',
-      navigation: 'Navigation',
-      panLeft: 'Pan left',
-      panRight: 'Pan right',
-      panUp: 'Pan up',
-      panDown: 'Pan down',
-      zoomIn: 'Zoom in',
-      zoomOut: 'Zoom out',
-      goToGps: 'Go to GPS',
-      mapLayers: 'Map Layers',
-      toggleLayers: 'Toggle layers',
-      general: 'General',
-      searchKey: 'Search',
-      thisHelp: 'This help',
-      closeOverlay: 'Close overlay',
-      language: 'Language',
-      export: 'Export',
-      import: 'Import',
-      importCsv: 'Import CSV',
-      exportGpx: 'Export GPX',
-      importGpx: 'Import GPX',
-      csvImportMode: 'Import Mode',
-      replaceAll: 'Replace all wrecks',
-      appendToDb: 'Append to existing',
-      selectCsvFile: 'Select CSV file',
-      csvImportSuccess: 'Successfully imported',
-      csvImportError: 'Error importing CSV',
-      resetAll: 'Reset All',
-      resetConfirm: 'Erase all data and reset to defaults?',
-      login: 'Login',
-      logout: 'Logout',
-      username: 'Username',
-      password: 'Password',
-      loginError: 'Invalid username or password',
-      noteVisibility: 'Note visibility',
-      public: 'Public',
-      group: 'Group',
-      private: 'Private',
-      loggedInAs: 'Logged in as',
-      certificationRequired: 'Certification Required',
-      openWater: 'Open Water',
-      advanced: 'Advanced',
-      deep: 'Deep Diver',
-      technical: 'Technical Diver',
-      print: 'Print',
-      printWreckDetails: 'Print Wreck Details',
-      currentWeather: 'Current Weather',
-      temperature: 'Temperature',
-      windSpeed: 'Wind Speed',
-      visibility: 'Visibility',
-      weatherUnavailable: 'Weather data unavailable',
-      tideInfo: 'Tide Information',
-      waterLevel: 'Water Level',
-      routePlanning: 'Route Planning',
-      addToRoute: 'Add to Route',
-      removeFromRoute: 'Remove from Route',
-      totalDistance: 'Total Distance',
-      optimizeRoute: 'Optimize Route',
-      saveRoute: 'Save Route',
-      exportRouteGPX: 'Export as GPX',
-      routeName: 'Route Name',
-      clearRoute: 'Clear Route',
-      routeSaved: 'Route saved successfully',
-      externalImages: 'External Images',
-      addExternalImage: 'Add External Image',
-      imageUrl: 'Image URL',
-      imageTitle: 'Title',
-      imageSource: 'Source',
-      documentation: 'Documentation',
-      addDocLink: 'Add Documentation Link',
-      linkUrl: 'Link URL',
-      linkTitle: 'Title',
-      linkType: 'Type',
-      article: 'Article',
-      video: 'Video',
-      website: 'Website',
-      add: 'Add',
-    },
-    sv: {
-      title: 'Svenska Vrakutforskaren',
-      search: 'Sök vrak...',
-      wrecks: 'vrak',
-      wreck: 'vrak',
-      gps: 'GPS',
-      gpsOn: 'GPS På',
-      layers: 'Lager',
-      theme: 'Tema',
-      filter: 'Filter',
-      view: 'Vy',
-      map: 'Karta',
-      list: 'Lista',
-      allWrecks: 'Alla vrak',
-      starred: 'Stjärnmärkta',
-      withNotes: 'Med anteckningar',
-      withoutNotes: 'Utan anteckningar',
-      wreckDetails: 'Vrakdetaljer',
-      name: 'Namn',
-      yearSunk: 'År sjunket',
-      yearRange: 'År',
-      depth: 'Djup',
-      depthMeters: 'm',
-      coordinates: 'Koordinater',
-      copy: 'Kopiera',
-      copied: 'Kopierat!',
-      distanceFromYou: 'Avstånd från dig',
-      description: 'Beskrivning',
-      additionalInfo: 'Övrig info',
-      myNotes: 'Mina anteckningar',
-      noNotes: 'Inga anteckningar än. Klicka Redigera för att lägga till.',
-      images: 'Bilder',
-      upload: 'Ladda upp',
-      save: 'Spara',
-      cancel: 'Avbryt',
-      edit: 'Redigera',
-      unknown: 'Okänt',
-      addToFavorites: 'Lägg till favoriter',
-      removeFromFavorites: 'Ta bort från favoriter',
-      keyboardShortcuts: 'Tangentbordsgenvägar',
-      navigation: 'Navigering',
-      panLeft: 'Panorera vänster',
-      panRight: 'Panorera höger',
-      panUp: 'Panorera upp',
-      panDown: 'Panorera ner',
-      zoomIn: 'Zooma in',
-      zoomOut: 'Zooma ut',
-      goToGps: 'Gå till GPS',
-      mapLayers: 'Kartlager',
-      toggleLayers: 'Växla lager',
-      general: 'Allmänt',
-      searchKey: 'Sök',
-      thisHelp: 'Denna hjälp',
-      closeOverlay: 'Stäng overlay',
-      language: 'Språk',
-      export: 'Exportera',
-      import: 'Importera',
-      importCsv: 'Importera CSV',
-      exportGpx: 'Exportera GPX',
-      importGpx: 'Importera GPX',
-      csvImportMode: 'Importläge',
-      replaceAll: 'Ersätt alla vrak',
-      appendToDb: 'Lägg till befintliga',
-      selectCsvFile: 'Välj CSV-fil',
-      csvImportSuccess: 'Importerade',
-      csvImportError: 'Fel vid CSV-import',
-      resetAll: 'Återställ',
-      resetConfirm: 'Radera all data och återställ till standard?',
-      login: 'Logga in',
-      logout: 'Logga ut',
-      username: 'Användarnamn',
-      password: 'Lösenord',
-      loginError: 'Ogiltigt användarnamn eller lösenord',
-      noteVisibility: 'Synlighet',
-      public: 'Offentlig',
-      group: 'Grupp',
-      private: 'Privat',
-      loggedInAs: 'Inloggad som',
-      certificationRequired: 'Certifiering Krävs',
-      openWater: 'Open Water',
-      advanced: 'Advanced',
-      deep: 'Deep Diver',
-      technical: 'Teknisk Dykare',
-      print: 'Skriv ut',
-      printWreckDetails: 'Skriv ut Vrakinformation',
-      currentWeather: 'Aktuellt Väder',
-      temperature: 'Temperatur',
-      windSpeed: 'Vindhastighet',
-      visibility: 'Sikt',
-      weatherUnavailable: 'Väderdata ej tillgänglig',
-      tideInfo: 'Tidvatten',
-      waterLevel: 'Vattennivå',
-      routePlanning: 'Ruttplanering',
-      addToRoute: 'Lägg till i rutt',
-      removeFromRoute: 'Ta bort från rutt',
-      totalDistance: 'Total Distans',
-      optimizeRoute: 'Optimera Rutt',
-      saveRoute: 'Spara Rutt',
-      exportRouteGPX: 'Exportera som GPX',
-      routeName: 'Ruttnamn',
-      clearRoute: 'Rensa Rutt',
-      routeSaved: 'Rutt sparad',
-      externalImages: 'Externa Bilder',
-      addExternalImage: 'Lägg till Extern Bild',
-      imageUrl: 'Bild-URL',
-      imageTitle: 'Titel',
-      imageSource: 'Källa',
-      documentation: 'Dokumentation',
-      addDocLink: 'Lägg till Dokumentationslänk',
-      linkUrl: 'Länk-URL',
-      linkTitle: 'Titel',
-      linkType: 'Typ',
-      article: 'Artikel',
-      video: 'Video',
-      website: 'Webbplats',
-      add: 'Lägg till',
-    }
-  };
-
+  // Get translations for current language
   const t = translations[language] || translations.en;
 
   // Hide splash screen after 2 seconds
@@ -373,76 +141,16 @@ const ShipwreckExplorer = () => {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [desktopMoreOpen, setDesktopMoreOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [currentUser, setCurrentUser] = useState(() => {
-    // SECURITY NOTE: localStorage is vulnerable to XSS attacks.
-    // For production, use httpOnly cookies with JWT tokens.
-    // See LOCALSTORAGE_SECURITY.md for proper implementation.
-    const saved = localStorage.getItem('currentUser');
-    const lastActivity = localStorage.getItem('lastActivity');
 
-    if (saved && lastActivity) {
-      const timeSinceActivity = Date.now() - parseInt(lastActivity);
-      const SESSION_TIMEOUT = 30 * 60 * 1000; // 30 minutes
-
-      // Auto-logout after 30 minutes of inactivity
-      if (timeSinceActivity > SESSION_TIMEOUT) {
-        logger.info('Session expired due to inactivity');
-        localStorage.removeItem('currentUser');
-        localStorage.removeItem('lastActivity');
-        return null;
-      }
-    }
-
-    return saved ? JSON.parse(saved) : null;
-  });
+  // Authentication state from custom hook
+  const { currentUser, loginError, isLoggingIn, login, logout, clearError } = useAuth();
   const [loginModalOpen, setLoginModalOpen] = useState(false);
-  const [loginError, setLoginError] = useState('');
+
   const [csvImportModalOpen, setCsvImportModalOpen] = useState(false);
   const [csvImportMode, setCsvImportMode] = useState('append');
   const csvModalJustOpened = React.useRef(false);
-  const [loginForm, setLoginForm] = useState({ username: '', password: '' });
   const searchInputRef = React.useRef(null);
   const mapInstanceRef = React.useRef(null);
-
-  // Persist user session (with security sanitization)
-  useEffect(() => {
-    if (currentUser) {
-      // Sanitize user data - never store sensitive fields
-      const safeUserData = {
-        id: currentUser.id,
-        username: currentUser.username,
-        displayName: currentUser.displayName,
-        groupId: currentUser.groupId
-        // Explicitly exclude: password, passwordHash, email, tokens, etc.
-      };
-      localStorage.setItem('currentUser', JSON.stringify(safeUserData));
-      localStorage.setItem('lastActivity', Date.now().toString());
-    } else {
-      localStorage.removeItem('currentUser');
-      localStorage.removeItem('lastActivity');
-    }
-  }, [currentUser]);
-
-  // Update last activity timestamp on user interaction
-  useEffect(() => {
-    const updateActivity = () => {
-      if (currentUser) {
-        localStorage.setItem('lastActivity', Date.now().toString());
-      }
-    };
-
-    // Track mouse movement, clicks, and key presses
-    const events = ['mousedown', 'keydown', 'scroll', 'touchstart'];
-    events.forEach(event => {
-      window.addEventListener(event, updateActivity);
-    });
-
-    return () => {
-      events.forEach(event => {
-        window.removeEventListener(event, updateActivity);
-      });
-    };
-  }, [currentUser]);
 
   // Load Leaflet assets
   useEffect(() => {
@@ -1207,50 +915,11 @@ const ShipwreckExplorer = () => {
     }
   }, []);
 
-  const calculateDistanceInMeters = (lat1, lon1, lat2, lon2) => {
-    const R = 6371e3;
-    const φ1 = lat1 * Math.PI / 180;
-    const φ2 = lat2 * Math.PI / 180;
-    const Δφ = (lat2 - lat1) * Math.PI / 180;
-    const Δλ = (lon2 - lon1) * Math.PI / 180;
+  // Use imported calculateDistance and formatDistance from utils/distance.js
 
-    const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
-              Math.cos(φ1) * Math.cos(φ2) *
-              Math.sin(Δλ/2) * Math.sin(Δλ/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-
-    return R * c;
-  };
-
-  const formatDistance = (meters) => {
-    if (meters < 1000) {
-      return `${Math.round(meters)}m`;
-    } else {
-      return `${(meters / 1000).toFixed(1)}km`;
-    }
-  };
-
-  const handleLogin = () => {
-    const user = usersData.find(
-      u => u.username === loginForm.username && u.password === loginForm.password
-    );
-    if (user) {
-      setCurrentUser({
-        id: user.id,
-        username: user.username,
-        displayName: user.displayName,
-        groupId: user.groupId,
-      });
-      setLoginModalOpen(false);
-      setLoginError('');
-      setLoginForm({ username: '', password: '' });
-    } else {
-      setLoginError(t.loginError);
-    }
-  };
-
+  // handleLogin is now provided by LoginModal component via useAuth hook
   const handleLogout = () => {
-    setCurrentUser(null);
+    logout();
   };
 
   const updateNoteVisibility = (wreckId, visibility) => {
@@ -1811,7 +1480,7 @@ const ShipwreckExplorer = () => {
           `);
 
           const distanceText = userLocation
-            ? ` - ${formatDistance(calculateDistanceInMeters(userLocation.latitude, userLocation.longitude, wreck.latitude, wreck.longitude))}`
+            ? ` - ${formatDistance(calculateDistance(userLocation.latitude, userLocation.longitude, wreck.latitude, wreck.longitude))}`
             : '';
           marker.bindTooltip(`${wreck.name} (${yearDisplay})${depthDisplay ? ` ${depthDisplay}` : ''}${distanceText}`, {
             direction: 'top',
@@ -2495,7 +2164,7 @@ const ShipwreckExplorer = () => {
               <h4 className={`font-semibold ${currentTheme.text} mb-2`}>{t.distanceFromYou}</h4>
               <p className={`${currentTheme.textSecondary} text-sm`}>
                 {formatDistance(
-                  calculateDistanceInMeters(
+                  calculateDistance(
                     userLocation.latitude,
                     userLocation.longitude,
                     selectedWreck.latitude,
@@ -3373,49 +3042,15 @@ const ShipwreckExplorer = () => {
         </div>
       )}
 
-      {loginModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000]" onClick={() => setLoginModalOpen(false)}>
-          <div className={`${currentTheme.cardBg} ${currentTheme.text} rounded-lg shadow-xl p-6 w-80 mx-4`} onClick={e => e.stopPropagation()}>
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">{t.login}</h2>
-              <button onClick={() => setLoginModalOpen(false)} className={`p-1 rounded ${currentTheme.buttonSecondary}`}>
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-4">
-              <div>
-                <label className={`block text-sm ${currentTheme.textSecondary} mb-1`}>{t.username}</label>
-                <input
-                  type="text"
-                  value={loginForm.username}
-                  onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
-                  className={`w-full p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
-                  autoFocus
-                />
-              </div>
-              <div>
-                <label className={`block text-sm ${currentTheme.textSecondary} mb-1`}>{t.password}</label>
-                <input
-                  type="password"
-                  value={loginForm.password}
-                  onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-                  onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
-                  className={`w-full p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
-                />
-              </div>
-              {loginError && (
-                <p className="text-red-500 text-sm">{loginError}</p>
-              )}
-              <button
-                onClick={handleLogin}
-                className={`w-full py-2 rounded-lg ${currentTheme.button}`}
-              >
-                {t.login}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <LoginModal
+        isOpen={loginModalOpen}
+        onClose={() => { setLoginModalOpen(false); clearError(); }}
+        onLogin={login}
+        error={loginError}
+        isLoading={isLoggingIn}
+        theme={currentTheme}
+        t={t}
+      />
 
       {csvImportModalOpen && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000]" onClick={() => { if (!csvModalJustOpened.current) setCsvImportModalOpen(false); }}>
