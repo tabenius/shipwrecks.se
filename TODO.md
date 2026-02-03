@@ -38,17 +38,24 @@
   - Store authenticated user in state
 - **Impact:** Users will get 401 errors when trying to make changes
 
-### 3. Database Schema Migration Status
-- **Severity:** MEDIUM - Deployment Blocker
+### 3. Database Schema Migration Status ⚠️ ACTION REQUIRED
+- **Severity:** HIGH - Deployment Blocker
 - **Files:** `database/init/03-features.sql`, `database/init/04-revisions.sql`
-- **Issue:** Unknown if schemas have been applied to production database
-- **Verification Needed:**
-  - Check if `weather_cache` table exists
-  - Check if `route_plans` table exists
-  - Check if `wreck_revisions` table exists
-  - Check if `external_images` and `documentation_links` columns exist on `wrecks`
-- **Fix Required:** Run migrations if not applied
-- **Impact:** Features won't work if tables don't exist
+- **Issue:** ❌ VERIFIED: 16 schema elements missing from database
+- **Verification Completed:** ✅ Run `npm run verify-schema` to check status
+- **Missing Elements:**
+  - 4 tables: `images`, `weather_cache`, `route_plans`, `wreck_revisions`
+  - 5 columns: `groups.owner_id`, `wrecks.starred`, `wrecks.note_visibility`, `wrecks.external_images`, `wrecks.documentation_links`
+  - 3 views: `wrecks_with_revisions`, `wreck_revision_counts`, `route_plans_with_wrecks`
+  - 4 functions: `get_wreck_current_value`, `get_wreck_notes`, `is_wreck_starred`, `update_modified_column`
+- **Fix Required (User Must Run):**
+  ```bash
+  docker exec shipwrecks-db psql -U shipwrecks -d shipwrecks -f /docker-entrypoint-initdb.d/03-features.sql
+  docker exec shipwrecks-db psql -U shipwrecks -d shipwrecks -f /docker-entrypoint-initdb.d/04-revisions.sql
+  cd server && npm run verify-schema  # Verify migrations applied
+  ```
+- **Impact:** Weather, routes, revisions, and external resources features won't work until migrations applied
+- **Status:** Pending user action (Docker permissions required)
 
 ---
 
