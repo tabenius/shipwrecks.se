@@ -18,6 +18,7 @@ import { query as dbQuery, closePool } from './database.js';
 import * as usersRepo from './repositories/users.js';
 import * as groupsRepo from './repositories/groups.js';
 import * as wrecksRepo from './repositories/wrecks.js';
+import * as revisionsRepo from './repositories/revisions.js';
 import * as paymentsRepo from './repositories/payments.js';
 import * as routesRepo from './repositories/routes.js';
 import * as weatherService from './services/weather.js';
@@ -1171,18 +1172,29 @@ app.post('/api/routes/:routeId/export-gpx', async (req, res) => {
 // ============================================================================
 
 // Save wrecks and commit to Git
-// Get all wrecks
+// Get all wrecks (with revisions included)
 app.get('/api/wrecks', async (req, res) => {
   try {
-    const { userId, groupId, includePrivate } = req.query;
+    const { userId, groupId, includePrivate, withRevisions } = req.query;
 
-    const wrecks = await wrecksRepo.findAll({
-      userId,
-      groupId,
-      includePrivate: includePrivate === 'true'
-    });
-
-    res.json({ wrecks });
+    // Default to including revisions for backwards compatibility
+    if (withRevisions === 'false') {
+      // Legacy behavior: just return raw wrecks
+      const wrecks = await wrecksRepo.findAll({
+        userId,
+        groupId,
+        includePrivate: includePrivate === 'true'
+      });
+      res.json(wrecks);
+    } else {
+      // New behavior: return wrecks with revisions
+      const wrecks = await revisionsRepo.getWrecksWithRevisions({
+        userId,
+        groupId,
+        includePrivate: includePrivate === 'true'
+      });
+      res.json(wrecks);
+    }
   } catch (error) {
     logger.error('Get wrecks error:', error);
     res.status(500).json({ error: error.message });
@@ -1255,6 +1267,300 @@ app.put('/api/wrecks/:id/external-resources', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+// ============================================================================
+// WRECK REVISIONS ROUTES
+// ============================================================================
+
+// Get wrecks with revisions applied
+app.get('/api/wrecks/with-revisions', async (req, res) => {
+  try {
+    const { userId, groupId, includePrivate } = req.query;
+
+    const wrecks = await revisionsRepo.getWrecksWithRevisions({
+      userId,
+      groupId,
+      includePrivate: includePrivate === 'true'
+    });
+
+    res.json(wrecks);
+  } catch (error) {
+    logger.error('Get wrecks with revisions error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get a single wreck with all revisions applied
+app.get('/api/wrecks/:id/current-state', async (req, res) => {
+  try {
+    const { userId } = req.query;
+    const wreck = await revisionsRepo.getWreckWithRevisionsApplied(req.params.id, { userId });
+
+    if (!wreck) {
+      return res.status(404).json({ error: 'Wreck not found' });
+    }
+
+    res.json(wreck);
+  } catch (error) {
+    logger.error('Get wreck current state error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get all revisions for a wreck
+app.get('/api/wrecks/:id/revisions', async (req, res) => {
+  try {
+    const { includeInactive, revisionType, userId } = req.query;
+
+    const revisions = await revisionsRepo.getWreckRevisions(req.params.id, {
+      includeInactive: includeInactive === 'true',
+      revisionType,
+      userId
+    });
+
+    res.json(revisions);
+  } catch (error) {
+    logger.error('Get wreck revisions error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get revision statistics for a wreck
+app.get('/api/wrecks/:id/revisions/stats', async (req, res) => {
+  try {
+    const stats = await revisionsRepo.getRevisionStats(req.params.id);
+    res.json(stats);
+  } catch (error) {
+    logger.error('Get revision stats error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Create a new revision (edit a field)
+app.post('/api/wrecks/:id/revisions/field-edit', async (req, res) => {
+  try {
+    const { userId, groupId, field, oldValue, newValue, comment } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({ error: 'userId is required' });
+    }
+
+    if (!field || newValue === undefined) {
+      return res.status(400).json({ error: 'field and newValue are required' });
+    }
+
+    const revision = await revisionsRepo.createRevision({
+      wreckId: req.params.id,
+      userId,
+      groupId,
+      revisionType: 'field_edit',
+      changes: {
+        field,
+        old_value: oldValue,
+        new_value: newValue
+      },
+      comment
+    });
+
+    res.json(revision);
+  } catch (error) {
+    logger.error('Create field edit revision error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Add or update a note
+app.post('/api/wrecks/:id/revisions/note', async (req, res) => {
+  try {
+    const { userId, groupId, note, visibility, comment } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({ error: 'userId is required' });
+    }
+
+    if (!note) {
+      return res.status(400).json({ error: 'note is required' });
+    }
+
+    const revision = await revisionsRepo.createRevision({
+      wreckId: req.params.id,
+      userId,
+      groupId,
+      revisionType: 'note_add',
+      changes: {
+        note,
+        visibility: visibility || 'private'
+      },
+      comment
+    });
+
+    res.json(revision);
+  } catch (error) {
+    logger.error('Create note revision error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Toggle star status
+app.post('/api/wrecks/:id/revisions/star', async (req, res) => {
+  try {
+    const { userId, groupId, starred } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({ error: 'userId is required' });
+    }
+
+    if (starred === undefined) {
+      return res.status(400).json({ error: 'starred is required' });
+    }
+
+    const revision = await revisionsRepo.createRevision({
+      wreckId: req.params.id,
+      userId,
+      groupId,
+      revisionType: 'star_toggle',
+      changes: {
+        starred
+      }
+    });
+
+    res.json(revision);
+  } catch (error) {
+    logger.error('Create star revision error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Add an image
+app.post('/api/wrecks/:id/revisions/image', async (req, res) => {
+  try {
+    const { userId, groupId, imageUrl, imageName, comment } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({ error: 'userId is required' });
+    }
+
+    if (!imageUrl || !imageName) {
+      return res.status(400).json({ error: 'imageUrl and imageName are required' });
+    }
+
+    const revision = await revisionsRepo.createRevision({
+      wreckId: req.params.id,
+      userId,
+      groupId,
+      revisionType: 'image_add',
+      changes: {
+        image_url: imageUrl,
+        image_name: imageName
+      },
+      comment
+    });
+
+    res.json(revision);
+  } catch (error) {
+    logger.error('Create image revision error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Delete an image (by marking the add revision as inactive)
+app.delete('/api/wrecks/:id/revisions/image/:revisionId', async (req, res) => {
+  try {
+    const { userId, groupId, comment } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({ error: 'userId is required' });
+    }
+
+    // Create a delete revision
+    const revision = await revisionsRepo.createRevision({
+      wreckId: req.params.id,
+      userId,
+      groupId,
+      revisionType: 'image_delete',
+      changes: {
+        image_revision_id: parseInt(req.params.revisionId)
+      },
+      comment
+    });
+
+    res.json(revision);
+  } catch (error) {
+    logger.error('Delete image revision error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Deactivate a revision (undo)
+app.post('/api/revisions/:id/deactivate', async (req, res) => {
+  try {
+    const { userId } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({ error: 'userId is required' });
+    }
+
+    const success = await revisionsRepo.deactivateRevision(
+      parseInt(req.params.id),
+      userId
+    );
+
+    if (!success) {
+      return res.status(404).json({ error: 'Revision not found or not owned by user' });
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    logger.error('Deactivate revision error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Reactivate a revision (redo)
+app.post('/api/revisions/:id/reactivate', async (req, res) => {
+  try {
+    const { userId } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({ error: 'userId is required' });
+    }
+
+    const success = await revisionsRepo.reactivateRevision(
+      parseInt(req.params.id),
+      userId
+    );
+
+    if (!success) {
+      return res.status(404).json({ error: 'Revision not found or not owned by user' });
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    logger.error('Reactivate revision error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get all revisions by a user
+app.get('/api/users/:userId/revisions', async (req, res) => {
+  try {
+    const { limit, offset } = req.query;
+
+    const revisions = await revisionsRepo.getUserRevisions(req.params.userId, {
+      limit: limit ? parseInt(limit) : 50,
+      offset: offset ? parseInt(offset) : 0
+    });
+
+    res.json(revisions);
+  } catch (error) {
+    logger.error('Get user revisions error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============================================================================
+// WRECK BULK OPERATIONS
+// ============================================================================
 
 // Save wrecks (bulk upsert)
 app.post('/api/wrecks/save', async (req, res) => {
