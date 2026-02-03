@@ -59,6 +59,52 @@ const logger = {
   }
 };
 
+// ============================================================================
+// AUTHENTICATION MIDDLEWARE
+// ============================================================================
+
+/**
+ * Middleware to require authentication for modification endpoints
+ * Validates that the userId in the request body/query exists in the database
+ */
+async function requireAuth(req, res, next) {
+  try {
+    // Check for userId in body (POST/PUT/DELETE) or query (GET)
+    const userId = req.body?.userId || req.query?.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        error: 'Authentication required',
+        code: 'AUTH_REQUIRED',
+        message: 'You must be logged in to perform this action'
+      });
+    }
+
+    // Validate user exists in database
+    const user = await usersRepo.findById(userId);
+
+    if (!user) {
+      return res.status(401).json({
+        error: 'Invalid user',
+        code: 'INVALID_USER',
+        message: 'User ID does not exist or is no longer valid'
+      });
+    }
+
+    // Attach user to request for use in route handlers
+    req.authenticatedUser = user;
+    next();
+
+  } catch (error) {
+    logger.error('Authentication middleware error:', error);
+    res.status(500).json({
+      error: 'Authentication failed',
+      code: 'AUTH_ERROR',
+      message: error.message
+    });
+  }
+}
+
 // Initialize Express
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -998,16 +1044,12 @@ function calculateRouteDistance(wrecks) {
 }
 
 // Create a new route
-app.post('/api/routes', async (req, res) => {
+app.post('/api/routes', requireAuth, async (req, res) => {
   try {
     const { name, wreckIds, userId, notes } = req.body;
 
     if (!name || !wreckIds || !Array.isArray(wreckIds) || wreckIds.length === 0) {
       return res.status(400).json({ error: 'Name and wreckIds array are required' });
-    }
-
-    if (!userId) {
-      return res.status(400).json({ error: 'User ID is required' });
     }
 
     // Fetch wreck details
@@ -1085,7 +1127,7 @@ app.get('/api/routes/:routeId', async (req, res) => {
 });
 
 // Update a route
-app.put('/api/routes/:routeId', async (req, res) => {
+app.put('/api/routes/:routeId', requireAuth, async (req, res) => {
   try {
     const { name, wreckIds, notes } = req.body;
 
@@ -1124,7 +1166,7 @@ app.put('/api/routes/:routeId', async (req, res) => {
 });
 
 // Delete a route
-app.delete('/api/routes/:routeId', async (req, res) => {
+app.delete('/api/routes/:routeId', requireAuth, async (req, res) => {
   try {
     const deleted = await routesRepo.deleteRoute(req.params.routeId);
 
@@ -1202,7 +1244,7 @@ app.get('/api/wrecks', async (req, res) => {
 });
 
 // Update external resources for a wreck
-app.put('/api/wrecks/:id/external-resources', async (req, res) => {
+app.put('/api/wrecks/:id/external-resources', requireAuth, async (req, res) => {
   try {
     const { externalImages, documentationLinks } = req.body;
 
@@ -1337,13 +1379,9 @@ app.get('/api/wrecks/:id/revisions/stats', async (req, res) => {
 });
 
 // Create a new revision (edit a field)
-app.post('/api/wrecks/:id/revisions/field-edit', async (req, res) => {
+app.post('/api/wrecks/:id/revisions/field-edit', requireAuth, async (req, res) => {
   try {
     const { userId, groupId, field, oldValue, newValue, comment } = req.body;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'userId is required' });
-    }
 
     if (!field || newValue === undefined) {
       return res.status(400).json({ error: 'field and newValue are required' });
@@ -1370,13 +1408,9 @@ app.post('/api/wrecks/:id/revisions/field-edit', async (req, res) => {
 });
 
 // Add or update a note
-app.post('/api/wrecks/:id/revisions/note', async (req, res) => {
+app.post('/api/wrecks/:id/revisions/note', requireAuth, async (req, res) => {
   try {
     const { userId, groupId, note, visibility, comment } = req.body;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'userId is required' });
-    }
 
     if (!note) {
       return res.status(400).json({ error: 'note is required' });
@@ -1402,13 +1436,9 @@ app.post('/api/wrecks/:id/revisions/note', async (req, res) => {
 });
 
 // Toggle star status
-app.post('/api/wrecks/:id/revisions/star', async (req, res) => {
+app.post('/api/wrecks/:id/revisions/star', requireAuth, async (req, res) => {
   try {
     const { userId, groupId, starred } = req.body;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'userId is required' });
-    }
 
     if (starred === undefined) {
       return res.status(400).json({ error: 'starred is required' });
@@ -1432,13 +1462,9 @@ app.post('/api/wrecks/:id/revisions/star', async (req, res) => {
 });
 
 // Add an image
-app.post('/api/wrecks/:id/revisions/image', async (req, res) => {
+app.post('/api/wrecks/:id/revisions/image', requireAuth, async (req, res) => {
   try {
     const { userId, groupId, imageUrl, imageName, comment } = req.body;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'userId is required' });
-    }
 
     if (!imageUrl || !imageName) {
       return res.status(400).json({ error: 'imageUrl and imageName are required' });
@@ -1464,13 +1490,9 @@ app.post('/api/wrecks/:id/revisions/image', async (req, res) => {
 });
 
 // Delete an image (by marking the add revision as inactive)
-app.delete('/api/wrecks/:id/revisions/image/:revisionId', async (req, res) => {
+app.delete('/api/wrecks/:id/revisions/image/:revisionId', requireAuth, async (req, res) => {
   try {
     const { userId, groupId, comment } = req.body;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'userId is required' });
-    }
 
     // Create a delete revision
     const revision = await revisionsRepo.createRevision({
@@ -1492,13 +1514,9 @@ app.delete('/api/wrecks/:id/revisions/image/:revisionId', async (req, res) => {
 });
 
 // Deactivate a revision (undo)
-app.post('/api/revisions/:id/deactivate', async (req, res) => {
+app.post('/api/revisions/:id/deactivate', requireAuth, async (req, res) => {
   try {
     const { userId } = req.body;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'userId is required' });
-    }
 
     const success = await revisionsRepo.deactivateRevision(
       parseInt(req.params.id),
@@ -1517,13 +1535,9 @@ app.post('/api/revisions/:id/deactivate', async (req, res) => {
 });
 
 // Reactivate a revision (redo)
-app.post('/api/revisions/:id/reactivate', async (req, res) => {
+app.post('/api/revisions/:id/reactivate', requireAuth, async (req, res) => {
   try {
     const { userId } = req.body;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'userId is required' });
-    }
 
     const success = await revisionsRepo.reactivateRevision(
       parseInt(req.params.id),
@@ -1563,7 +1577,7 @@ app.get('/api/users/:userId/revisions', async (req, res) => {
 // ============================================================================
 
 // Save wrecks (bulk upsert)
-app.post('/api/wrecks/save', async (req, res) => {
+app.post('/api/wrecks/save', requireAuth, async (req, res) => {
   try {
     const { wrecks, userId, groupId } = req.body;
 
