@@ -33,3 +33,7 @@ Thumbs.db
 # Temporary files
 *.tmp
 *.temp
+
+# GPX data files
+vrak*.gpx
+public/*.gpx
