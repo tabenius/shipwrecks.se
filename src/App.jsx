@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, Upload as UploadIcon, LogIn, LogOut, Eye, Users, Lock, Trash2, MoreVertical, Settings, Printer, ChevronDown, ChevronUp } from 'lucide-react';
 import MDEditor from '@uiw/react-md-editor';
-import initialWrecksData from './data/wrecks.json';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
 import usersData from './data/users.json';
@@ -583,76 +582,36 @@ const ShipwreckExplorer = () => {
     return () => window.removeEventListener('keydown', handleKeyPress);
   }, []);
 
-  // Load shipwreck data from JSON file, with starred state, notes, edits, and images from localStorage
-  const [wrecks, setWrecks] = useState(() => {
-    const starredIds = JSON.parse(localStorage.getItem('starredWrecks') || '[]');
-    const savedNotes = JSON.parse(localStorage.getItem('wreckNotes') || '{}');
-    const savedEdits = JSON.parse(localStorage.getItem('wreckEdits') || '{}');
-    const savedImages = JSON.parse(localStorage.getItem('wreckImages') || '{}');
-    const savedVisibility = JSON.parse(localStorage.getItem('wreckNoteVisibility') || '{}');
+  // Load shipwreck data from server
+  const [wrecks, setWrecks] = useState([]);
+  const [wrecksLoading, setWrecksLoading] = useState(true);
+  const [wrecksError, setWrecksError] = useState(null);
 
-    // Helper to parse year range from misc text
-    const extractYearRange = (text) => {
-      if (!text) return { yearStart: null, yearEnd: null };
-      const taletMatch = text.match(/(\d{2})00-talet/i);
-      if (taletMatch) {
-        const century = parseInt(taletMatch[1]) * 100;
-        return { yearStart: century, yearEnd: century + 99 };
+  // Fetch wrecks from server on mount
+  useEffect(() => {
+    const fetchWrecks = async () => {
+      try {
+        setWrecksLoading(true);
+        const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+        const response = await fetch(`${API_URL}/api/wrecks`);
+        if (!response.ok) {
+          throw new Error('Failed to fetch wrecks from server');
+        }
+        const data = await response.json();
+        setWrecks(data);
+        setWrecksError(null);
+      } catch (error) {
+        console.error('Error fetching wrecks:', error);
+        setWrecksError(error.message);
+        // Fall back to empty array if server is unavailable
+        setWrecks([]);
+      } finally {
+        setWrecksLoading(false);
       }
-      const rangeMatch = text.match(/(\d{4})\s*[-–]\s*(\d{4})/);
-      if (rangeMatch) return { yearStart: parseInt(rangeMatch[1]), yearEnd: parseInt(rangeMatch[2]) };
-      const fullDateMatch = text.match(/(\d{4})[-/]\d{1,2}[-/]\d{1,2}/) || text.match(/\d{1,2}[-/]\d{1,2}[-/](\d{4})/);
-      if (fullDateMatch) return { yearStart: parseInt(fullDateMatch[1]), yearEnd: parseInt(fullDateMatch[1]) };
-      const yearMatch = text.match(/\b(1[0-9]{3}|20[0-9]{2})\b/);
-      if (yearMatch) return { yearStart: parseInt(yearMatch[1]), yearEnd: parseInt(yearMatch[1]) };
-      return { yearStart: null, yearEnd: null };
     };
 
-    // Helper to parse depth from misc text
-    const extractDepth = (text) => {
-      if (!text) return null;
-      const depthMatch = text.match(/depth\s*=\s*(\d+(?:\.\d+)?)\s*m?/i);
-      if (depthMatch) return parseFloat(depthMatch[1]);
-      return null;
-    };
-
-    return initialWrecksData.map(wreck => {
-      // Handle old format (year) vs new format (yearStart/yearEnd)
-      let yearStart = wreck.yearStart;
-      let yearEnd = wreck.yearEnd;
-      let depth = wreck.depth;
-
-      // If using old format, convert
-      if (wreck.year !== undefined && yearStart === undefined) {
-        yearStart = wreck.year;
-        yearEnd = wreck.year;
-      }
-
-      // Try to extract from miscellaneous if not set
-      if (!yearStart && !yearEnd && wreck.miscellaneous) {
-        const extracted = extractYearRange(wreck.miscellaneous);
-        yearStart = extracted.yearStart;
-        yearEnd = extracted.yearEnd;
-      }
-
-      // Try to extract depth from miscellaneous if not set
-      if (!depth && wreck.miscellaneous) {
-        depth = extractDepth(wreck.miscellaneous);
-      }
-
-      return {
-        ...wreck,
-        yearStart,
-        yearEnd,
-        depth: depth || null,
-        starred: starredIds.includes(wreck.id),
-        userNote: savedNotes[wreck.id] || wreck.userNote || '',
-        noteVisibility: savedVisibility[wreck.id] || 'private',
-        images: savedImages[wreck.id] || wreck.images || [],
-        ...savedEdits[wreck.id]
-      };
-    });
-  });
+    fetchWrecks();
+  }, []);
 
   // Map layers from JSON
   const mapLayers = mapLayersConfig;
@@ -740,10 +699,7 @@ const ShipwreckExplorer = () => {
       setWrecks(updatedWrecks);
       setSelectedWreck({ ...selectedWreck, userNote: noteTextValue });
       setEditingNote(false);
-      // Persist notes to localStorage
-      const savedNotes = JSON.parse(localStorage.getItem('wreckNotes') || '{}');
-      savedNotes[selectedWreck.id] = noteTextValue;
-      localStorage.setItem('wreckNotes', JSON.stringify(savedNotes));
+      // Note: wreck data is no longer persisted to localStorage
     }
   };
 
@@ -773,11 +729,7 @@ const ShipwreckExplorer = () => {
       setWrecks(updatedWrecks);
       setSelectedWreck({ ...selectedWreck, [field]: value });
       setEditingField(null);
-      // Persist field edit to localStorage
-      const savedEdits = JSON.parse(localStorage.getItem('wreckEdits') || '{}');
-      if (!savedEdits[selectedWreck.id]) savedEdits[selectedWreck.id] = {};
-      savedEdits[selectedWreck.id][field] = value;
-      localStorage.setItem('wreckEdits', JSON.stringify(savedEdits));
+      // Note: wreck data is no longer persisted to localStorage
     }
   };
 
@@ -1150,9 +1102,7 @@ const ShipwreckExplorer = () => {
     if (selectedWreck && selectedWreck.id === wreckId) {
       setSelectedWreck({ ...selectedWreck, starred: !selectedWreck.starred });
     }
-    // Persist starred IDs to localStorage
-    const starredIds = updatedWrecks.filter(w => w.starred).map(w => w.id);
-    localStorage.setItem('starredWrecks', JSON.stringify(starredIds));
+    // Note: wreck data is no longer persisted to localStorage
   };
 
   const handleImageUpload = (e) => {
@@ -1170,10 +1120,7 @@ const ShipwreckExplorer = () => {
         );
         setWrecks(updatedWrecks);
         setSelectedWreck(prev => ({ ...prev, images: updatedImages }));
-        // Persist images to localStorage
-        const savedImages = JSON.parse(localStorage.getItem('wreckImages') || '{}');
-        savedImages[selectedWreck.id] = updatedImages;
-        localStorage.setItem('wreckImages', JSON.stringify(savedImages));
+        // Note: wreck data is no longer persisted to localStorage
       };
       reader.readAsDataURL(file);
     }
@@ -1189,10 +1136,7 @@ const ShipwreckExplorer = () => {
       );
       setWrecks(updatedWrecks);
       setSelectedWreck(prev => ({ ...prev, images: updatedImages }));
-      // Persist images to localStorage
-      const savedImages = JSON.parse(localStorage.getItem('wreckImages') || '{}');
-      savedImages[selectedWreck.id] = updatedImages;
-      localStorage.setItem('wreckImages', JSON.stringify(savedImages));
+      // Note: wreck data is no longer persisted to localStorage
     }
   };
 
@@ -1317,10 +1261,7 @@ const ShipwreckExplorer = () => {
     if (selectedWreck && selectedWreck.id === wreckId) {
       setSelectedWreck({ ...selectedWreck, noteVisibility: visibility });
     }
-    // Persist visibility to localStorage
-    const savedVisibility = JSON.parse(localStorage.getItem('wreckNoteVisibility') || '{}');
-    savedVisibility[wreckId] = visibility;
-    localStorage.setItem('wreckNoteVisibility', JSON.stringify(savedVisibility));
+    // Note: wreck data is no longer persisted to localStorage
   };
 
   const exportData = () => {
@@ -1538,12 +1479,7 @@ const ShipwreckExplorer = () => {
             return baseWreck;
           });
 
-          // Persist to localStorage
-          localStorage.setItem('starredWrecks', JSON.stringify(starredIds));
-          localStorage.setItem('wreckNotes', JSON.stringify(savedNotes));
-          localStorage.setItem('wreckEdits', JSON.stringify(savedEdits));
-          localStorage.setItem('wreckImages', JSON.stringify(savedImages));
-          localStorage.setItem('wreckNoteVisibility', JSON.stringify(savedVisibility));
+          // Note: wreck data is no longer persisted to localStorage
 
           setWrecks(updatedWrecks);
 
@@ -1743,12 +1679,7 @@ const ShipwreckExplorer = () => {
         if (newWrecks.length > 0) {
           if (csvImportMode === 'replace') {
             setWrecks(newWrecks);
-            // Clear localStorage for wrecks
-            localStorage.removeItem('starredWrecks');
-            localStorage.removeItem('wreckNotes');
-            localStorage.removeItem('wreckEdits');
-            localStorage.removeItem('wreckImages');
-            localStorage.removeItem('wreckNoteVisibility');
+            // Note: wreck data is no longer persisted to localStorage
           } else {
             setWrecks([...wrecks, ...newWrecks]);
           }
@@ -2337,11 +2268,7 @@ const ShipwreckExplorer = () => {
                         setWrecks(updatedWrecks);
                         setSelectedWreck({ ...selectedWreck, yearStart, yearEnd });
                         setEditingField(null);
-                        const savedEdits = JSON.parse(localStorage.getItem('wreckEdits') || '{}');
-                        if (!savedEdits[selectedWreck.id]) savedEdits[selectedWreck.id] = {};
-                        savedEdits[selectedWreck.id].yearStart = yearStart;
-                        savedEdits[selectedWreck.id].yearEnd = yearEnd;
-                        localStorage.setItem('wreckEdits', JSON.stringify(savedEdits));
+                        // Note: wreck data is no longer persisted to localStorage
                       }
                     }}
                     className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
@@ -2393,10 +2320,7 @@ const ShipwreckExplorer = () => {
                         setWrecks(updatedWrecks);
                         setSelectedWreck({ ...selectedWreck, depth });
                         setEditingField(null);
-                        const savedEdits = JSON.parse(localStorage.getItem('wreckEdits') || '{}');
-                        if (!savedEdits[selectedWreck.id]) savedEdits[selectedWreck.id] = {};
-                        savedEdits[selectedWreck.id].depth = depth;
-                        localStorage.setItem('wreckEdits', JSON.stringify(savedEdits));
+                        // Note: wreck data is no longer persisted to localStorage
                       }
                     }}
                     className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
@@ -2484,12 +2408,7 @@ const ShipwreckExplorer = () => {
                         setWrecks(updatedWrecks);
                         setSelectedWreck({ ...selectedWreck, latitude: lat, longitude: lng });
                         setEditingField(null);
-                        // Persist coordinates to localStorage
-                        const savedEdits = JSON.parse(localStorage.getItem('wreckEdits') || '{}');
-                        if (!savedEdits[selectedWreck.id]) savedEdits[selectedWreck.id] = {};
-                        savedEdits[selectedWreck.id].latitude = lat;
-                        savedEdits[selectedWreck.id].longitude = lng;
-                        localStorage.setItem('wreckEdits', JSON.stringify(savedEdits));
+                        // Note: wreck data is no longer persisted to localStorage
                       }
                     }}
                     className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
@@ -2936,6 +2855,36 @@ const ShipwreckExplorer = () => {
           {t.title}
         </h1>
         <p className="text-sky-200 mt-2 text-lg">Loading...</p>
+      </div>
+    );
+  }
+
+  // Show loading state while fetching wrecks
+  if (wrecksLoading) {
+    return (
+      <div className={`h-screen flex items-center justify-center ${currentTheme.bg}`}>
+        <div className="text-center">
+          <div className={`text-2xl mb-4 ${currentTheme.text}`}>Loading wrecks from server...</div>
+          <div className={`text-lg ${currentTheme.textSecondary}`}>Please wait</div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state if fetching failed
+  if (wrecksError) {
+    return (
+      <div className={`h-screen flex items-center justify-center ${currentTheme.bg}`}>
+        <div className="text-center max-w-md p-6">
+          <div className="text-2xl mb-4 text-red-600">Failed to load wrecks</div>
+          <div className={`text-lg mb-6 ${currentTheme.textSecondary}`}>{wrecksError}</div>
+          <button
+            onClick={() => window.location.reload()}
+            className="px-4 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600"
+          >
+            Retry
+          </button>
+        </div>
       </div>
     );
   }
