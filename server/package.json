@@ -8,6 +8,7 @@
     "start": "node index.js",
     "dev": "nodemon index.js",
     "import-gpx": "node scripts/import-gpx.js",
+    "verify-schema": "node scripts/verify-schema.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": ["shipwreck", "stripe", "csv", "import"],
