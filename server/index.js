@@ -105,6 +105,42 @@ async function requireAuth(req, res, next) {
   }
 }
 
+/**
+ * Middleware to require admin authentication
+ * Must be used after requireAuth middleware (depends on req.authenticatedUser)
+ */
+async function requireAdmin(req, res, next) {
+  try {
+    // Check if user is authenticated first
+    if (!req.authenticatedUser) {
+      return res.status(401).json({
+        error: 'Authentication required',
+        code: 'AUTH_REQUIRED',
+        message: 'You must be logged in to access this resource'
+      });
+    }
+
+    // Check if user is admin
+    if (!req.authenticatedUser.is_admin) {
+      return res.status(403).json({
+        error: 'Admin access required',
+        code: 'ADMIN_REQUIRED',
+        message: 'You do not have permission to access this resource'
+      });
+    }
+
+    next();
+
+  } catch (error) {
+    logger.error('Admin authentication middleware error:', error);
+    res.status(500).json({
+      error: 'Authorization failed',
+      code: 'AUTH_ERROR',
+      message: error.message
+    });
+  }
+}
+
 // Initialize Express
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -431,10 +467,9 @@ app.get('/api/payments/history/:userId', async (req, res) => {
   }
 });
 
-// Get payment statistics (admin only - in production, add authentication)
-app.get('/api/payments/stats', async (req, res) => {
+// Get payment statistics (admin only)
+app.get('/api/payments/stats', requireAuth, requireAdmin, async (req, res) => {
   try {
-    // TODO: Add admin authentication middleware
     const stats = await getPaymentStats();
     res.json(stats);
   } catch (error) {
