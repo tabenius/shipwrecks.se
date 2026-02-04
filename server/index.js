@@ -46,7 +46,7 @@ dotenv.config();
 
 // Debug logging utility
 const DEBUG = process.env.DEBUG === 'true';
-const logger = {
+export const logger = {
   debug: (...args) => {
     if (DEBUG) console.log('[DEBUG]', ...args);
   },
