@@ -3,9 +3,21 @@ import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, S
 import MDEditor from '@uiw/react-md-editor';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
-import usersData from './data/users.json';
 import logger from './utils/logger';
 import { validateImportData } from './utils/validation';
+import translations from './i18n/translations';
+import { useAuth } from './hooks/useAuth';
+import { API_URL } from './utils/config';
+import { calculateDistance, formatDistance } from './utils/distance';
+import {
+  LoginModal,
+  NoteEditor,
+  WeatherWidget,
+  TideWidget,
+  HelpModal,
+  RoutePlanningPanel,
+  LoadRoutesModal
+} from './components';
 
 const ShipwreckExplorer = () => {
   const [showSplash, setShowSplash] = useState(true);
@@ -19,6 +31,9 @@ const ShipwreckExplorer = () => {
   const [routePlanningMode, setRoutePlanningMode] = useState(false);
   const [selectedRouteWrecks, setSelectedRouteWrecks] = useState([]);
   const [routeName, setRouteName] = useState('');
+  const [savedRoutes, setSavedRoutes] = useState([]);
+  const [loadRouteModalOpen, setLoadRouteModalOpen] = useState(false);
+  const [loadingRoutes, setLoadingRoutes] = useState(false);
   const [showAddExternalImage, setShowAddExternalImage] = useState(false);
   const [showAddDocLink, setShowAddDocLink] = useState(false);
   const [newExternalImage, setNewExternalImage] = useState({ url: '', title: '', source: '' });
@@ -41,243 +56,7 @@ const ShipwreckExplorer = () => {
   const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'en');
 
   // Translations
-  const translations = {
-    en: {
-      title: 'Swedish Shipwreck Explorer',
-      search: 'Search wrecks...',
-      wrecks: 'wrecks',
-      wreck: 'wreck',
-      gps: 'GPS',
-      gpsOn: 'GPS On',
-      layers: 'Layers',
-      theme: 'Theme',
-      filter: 'Filter',
-      view: 'View',
-      map: 'Map',
-      list: 'List',
-      allWrecks: 'All Wrecks',
-      starred: 'Starred',
-      withNotes: 'With Notes',
-      withoutNotes: 'Without Notes',
-      wreckDetails: 'Wreck Details',
-      name: 'Name',
-      yearSunk: 'Year Sunk',
-      yearRange: 'Year',
-      depth: 'Depth',
-      depthMeters: 'm',
-      coordinates: 'Coordinates',
-      copy: 'Copy',
-      copied: 'Copied!',
-      distanceFromYou: 'Distance from You',
-      description: 'Description',
-      additionalInfo: 'Additional Info',
-      myNotes: 'My Notes',
-      noNotes: 'No notes yet. Click Edit to add notes.',
-      images: 'Images',
-      upload: 'Upload',
-      save: 'Save',
-      cancel: 'Cancel',
-      edit: 'Edit',
-      unknown: 'Unknown',
-      addToFavorites: 'Add to favorites',
-      removeFromFavorites: 'Remove from favorites',
-      keyboardShortcuts: 'Keyboard Shortcuts',
-      navigation: 'Navigation',
-      panLeft: 'Pan left',
-      panRight: 'Pan right',
-      panUp: 'Pan up',
-      panDown: 'Pan down',
-      zoomIn: 'Zoom in',
-      zoomOut: 'Zoom out',
-      goToGps: 'Go to GPS',
-      mapLayers: 'Map Layers',
-      toggleLayers: 'Toggle layers',
-      general: 'General',
-      searchKey: 'Search',
-      thisHelp: 'This help',
-      closeOverlay: 'Close overlay',
-      language: 'Language',
-      export: 'Export',
-      import: 'Import',
-      importCsv: 'Import CSV',
-      exportGpx: 'Export GPX',
-      importGpx: 'Import GPX',
-      csvImportMode: 'Import Mode',
-      replaceAll: 'Replace all wrecks',
-      appendToDb: 'Append to existing',
-      selectCsvFile: 'Select CSV file',
-      csvImportSuccess: 'Successfully imported',
-      csvImportError: 'Error importing CSV',
-      resetAll: 'Reset All',
-      resetConfirm: 'Erase all data and reset to defaults?',
-      login: 'Login',
-      logout: 'Logout',
-      username: 'Username',
-      password: 'Password',
-      loginError: 'Invalid username or password',
-      noteVisibility: 'Note visibility',
-      public: 'Public',
-      group: 'Group',
-      private: 'Private',
-      loggedInAs: 'Logged in as',
-      certificationRequired: 'Certification Required',
-      openWater: 'Open Water',
-      advanced: 'Advanced',
-      deep: 'Deep Diver',
-      technical: 'Technical Diver',
-      print: 'Print',
-      printWreckDetails: 'Print Wreck Details',
-      currentWeather: 'Current Weather',
-      temperature: 'Temperature',
-      windSpeed: 'Wind Speed',
-      visibility: 'Visibility',
-      weatherUnavailable: 'Weather data unavailable',
-      tideInfo: 'Tide Information',
-      waterLevel: 'Water Level',
-      routePlanning: 'Route Planning',
-      addToRoute: 'Add to Route',
-      removeFromRoute: 'Remove from Route',
-      totalDistance: 'Total Distance',
-      optimizeRoute: 'Optimize Route',
-      saveRoute: 'Save Route',
-      exportRouteGPX: 'Export as GPX',
-      routeName: 'Route Name',
-      clearRoute: 'Clear Route',
-      routeSaved: 'Route saved successfully',
-      externalImages: 'External Images',
-      addExternalImage: 'Add External Image',
-      imageUrl: 'Image URL',
-      imageTitle: 'Title',
-      imageSource: 'Source',
-      documentation: 'Documentation',
-      addDocLink: 'Add Documentation Link',
-      linkUrl: 'Link URL',
-      linkTitle: 'Title',
-      linkType: 'Type',
-      article: 'Article',
-      video: 'Video',
-      website: 'Website',
-      add: 'Add',
-    },
-    sv: {
-      title: 'Svenska Vrakutforskaren',
-      search: 'Sök vrak...',
-      wrecks: 'vrak',
-      wreck: 'vrak',
-      gps: 'GPS',
-      gpsOn: 'GPS På',
-      layers: 'Lager',
-      theme: 'Tema',
-      filter: 'Filter',
-      view: 'Vy',
-      map: 'Karta',
-      list: 'Lista',
-      allWrecks: 'Alla vrak',
-      starred: 'Stjärnmärkta',
-      withNotes: 'Med anteckningar',
-      withoutNotes: 'Utan anteckningar',
-      wreckDetails: 'Vrakdetaljer',
-      name: 'Namn',
-      yearSunk: 'År sjunket',
-      yearRange: 'År',
-      depth: 'Djup',
-      depthMeters: 'm',
-      coordinates: 'Koordinater',
-      copy: 'Kopiera',
-      copied: 'Kopierat!',
-      distanceFromYou: 'Avstånd från dig',
-      description: 'Beskrivning',
-      additionalInfo: 'Övrig info',
-      myNotes: 'Mina anteckningar',
-      noNotes: 'Inga anteckningar än. Klicka Redigera för att lägga till.',
-      images: 'Bilder',
-      upload: 'Ladda upp',
-      save: 'Spara',
-      cancel: 'Avbryt',
-      edit: 'Redigera',
-      unknown: 'Okänt',
-      addToFavorites: 'Lägg till favoriter',
-      removeFromFavorites: 'Ta bort från favoriter',
-      keyboardShortcuts: 'Tangentbordsgenvägar',
-      navigation: 'Navigering',
-      panLeft: 'Panorera vänster',
-      panRight: 'Panorera höger',
-      panUp: 'Panorera upp',
-      panDown: 'Panorera ner',
-      zoomIn: 'Zooma in',
-      zoomOut: 'Zooma ut',
-      goToGps: 'Gå till GPS',
-      mapLayers: 'Kartlager',
-      toggleLayers: 'Växla lager',
-      general: 'Allmänt',
-      searchKey: 'Sök',
-      thisHelp: 'Denna hjälp',
-      closeOverlay: 'Stäng overlay',
-      language: 'Språk',
-      export: 'Exportera',
-      import: 'Importera',
-      importCsv: 'Importera CSV',
-      exportGpx: 'Exportera GPX',
-      importGpx: 'Importera GPX',
-      csvImportMode: 'Importläge',
-      replaceAll: 'Ersätt alla vrak',
-      appendToDb: 'Lägg till befintliga',
-      selectCsvFile: 'Välj CSV-fil',
-      csvImportSuccess: 'Importerade',
-      csvImportError: 'Fel vid CSV-import',
-      resetAll: 'Återställ',
-      resetConfirm: 'Radera all data och återställ till standard?',
-      login: 'Logga in',
-      logout: 'Logga ut',
-      username: 'Användarnamn',
-      password: 'Lösenord',
-      loginError: 'Ogiltigt användarnamn eller lösenord',
-      noteVisibility: 'Synlighet',
-      public: 'Offentlig',
-      group: 'Grupp',
-      private: 'Privat',
-      loggedInAs: 'Inloggad som',
-      certificationRequired: 'Certifiering Krävs',
-      openWater: 'Open Water',
-      advanced: 'Advanced',
-      deep: 'Deep Diver',
-      technical: 'Teknisk Dykare',
-      print: 'Skriv ut',
-      printWreckDetails: 'Skriv ut Vrakinformation',
-      currentWeather: 'Aktuellt Väder',
-      temperature: 'Temperatur',
-      windSpeed: 'Vindhastighet',
-      visibility: 'Sikt',
-      weatherUnavailable: 'Väderdata ej tillgänglig',
-      tideInfo: 'Tidvatten',
-      waterLevel: 'Vattennivå',
-      routePlanning: 'Ruttplanering',
-      addToRoute: 'Lägg till i rutt',
-      removeFromRoute: 'Ta bort från rutt',
-      totalDistance: 'Total Distans',
-      optimizeRoute: 'Optimera Rutt',
-      saveRoute: 'Spara Rutt',
-      exportRouteGPX: 'Exportera som GPX',
-      routeName: 'Ruttnamn',
-      clearRoute: 'Rensa Rutt',
-      routeSaved: 'Rutt sparad',
-      externalImages: 'Externa Bilder',
-      addExternalImage: 'Lägg till Extern Bild',
-      imageUrl: 'Bild-URL',
-      imageTitle: 'Titel',
-      imageSource: 'Källa',
-      documentation: 'Dokumentation',
-      addDocLink: 'Lägg till Dokumentationslänk',
-      linkUrl: 'Länk-URL',
-      linkTitle: 'Titel',
-      linkType: 'Typ',
-      article: 'Artikel',
-      video: 'Video',
-      website: 'Webbplats',
-      add: 'Lägg till',
-    }
-  };
-
+  // Get translations for current language
   const t = translations[language] || translations.en;
 
   // Hide splash screen after 2 seconds
@@ -319,7 +98,7 @@ const ShipwreckExplorer = () => {
     const fetchWeather = async () => {
       setWeatherLoading(true);
       try {
-        const response = await fetch(`http://localhost:3001/api/weather/${selectedWreck.id}`);
+        const response = await fetch(`${API_URL}/api/weather/${selectedWreck.id}`);
         if (response.ok) {
           const data = await response.json();
           setWeatherData(data.weather);
@@ -338,7 +117,7 @@ const ShipwreckExplorer = () => {
     const fetchTide = async () => {
       setTideLoading(true);
       try {
-        const response = await fetch(`http://localhost:3001/api/tide/${selectedWreck.id}`);
+        const response = await fetch(`${API_URL}/api/tide/${selectedWreck.id}`);
         if (response.ok) {
           const data = await response.json();
           setTideData(data.tide);
@@ -373,76 +152,16 @@ const ShipwreckExplorer = () => {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [desktopMoreOpen, setDesktopMoreOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [currentUser, setCurrentUser] = useState(() => {
-    // SECURITY NOTE: localStorage is vulnerable to XSS attacks.
-    // For production, use httpOnly cookies with JWT tokens.
-    // See LOCALSTORAGE_SECURITY.md for proper implementation.
-    const saved = localStorage.getItem('currentUser');
-    const lastActivity = localStorage.getItem('lastActivity');
 
-    if (saved && lastActivity) {
-      const timeSinceActivity = Date.now() - parseInt(lastActivity);
-      const SESSION_TIMEOUT = 30 * 60 * 1000; // 30 minutes
-
-      // Auto-logout after 30 minutes of inactivity
-      if (timeSinceActivity > SESSION_TIMEOUT) {
-        logger.info('Session expired due to inactivity');
-        localStorage.removeItem('currentUser');
-        localStorage.removeItem('lastActivity');
-        return null;
-      }
-    }
-
-    return saved ? JSON.parse(saved) : null;
-  });
+  // Authentication state from custom hook
+  const { currentUser, loginError, isLoggingIn, login, logout, clearError } = useAuth();
   const [loginModalOpen, setLoginModalOpen] = useState(false);
-  const [loginError, setLoginError] = useState('');
+
   const [csvImportModalOpen, setCsvImportModalOpen] = useState(false);
   const [csvImportMode, setCsvImportMode] = useState('append');
   const csvModalJustOpened = React.useRef(false);
-  const [loginForm, setLoginForm] = useState({ username: '', password: '' });
   const searchInputRef = React.useRef(null);
   const mapInstanceRef = React.useRef(null);
-
-  // Persist user session (with security sanitization)
-  useEffect(() => {
-    if (currentUser) {
-      // Sanitize user data - never store sensitive fields
-      const safeUserData = {
-        id: currentUser.id,
-        username: currentUser.username,
-        displayName: currentUser.displayName,
-        groupId: currentUser.groupId
-        // Explicitly exclude: password, passwordHash, email, tokens, etc.
-      };
-      localStorage.setItem('currentUser', JSON.stringify(safeUserData));
-      localStorage.setItem('lastActivity', Date.now().toString());
-    } else {
-      localStorage.removeItem('currentUser');
-      localStorage.removeItem('lastActivity');
-    }
-  }, [currentUser]);
-
-  // Update last activity timestamp on user interaction
-  useEffect(() => {
-    const updateActivity = () => {
-      if (currentUser) {
-        localStorage.setItem('lastActivity', Date.now().toString());
-      }
-    };
-
-    // Track mouse movement, clicks, and key presses
-    const events = ['mousedown', 'keydown', 'scroll', 'touchstart'];
-    events.forEach(event => {
-      window.addEventListener(event, updateActivity);
-    });
-
-    return () => {
-      events.forEach(event => {
-        window.removeEventListener(event, updateActivity);
-      });
-    };
-  }, [currentUser]);
 
   // Load Leaflet assets
   useEffect(() => {
@@ -872,7 +591,7 @@ const ShipwreckExplorer = () => {
     }
 
     try {
-      const response = await fetch('http://localhost:3001/api/routes', {
+      const response = await fetch(`${API_URL}/api/routes`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -895,6 +614,36 @@ const ShipwreckExplorer = () => {
     }
   };
 
+  const fetchSavedRoutes = async () => {
+    if (!currentUser) {
+      alert('Please log in to view saved routes');
+      return;
+    }
+
+    setLoadingRoutes(true);
+    try {
+      const response = await fetch(`${API_URL}/api/routes/user/${currentUser.id}`);
+      if (response.ok) {
+        const data = await response.json();
+        setSavedRoutes(data.routes || []);
+        setLoadRouteModalOpen(true);
+      } else {
+        alert('Failed to load saved routes');
+      }
+    } catch (error) {
+      console.error('Fetch routes error:', error);
+      alert('Failed to load saved routes');
+    } finally {
+      setLoadingRoutes(false);
+    }
+  };
+
+  const loadRoute = (route) => {
+    setRouteName(route.name);
+    setSelectedRouteWrecks(route.wreck_ids || []);
+    setLoadRouteModalOpen(false);
+  };
+
   const exportRouteGPX = async () => {
     if (selectedRouteWrecks.length === 0) {
       alert('Please add at least one wreck to the route');
@@ -904,7 +653,7 @@ const ShipwreckExplorer = () => {
     try {
       const routeWrecks = selectedRouteWrecks.map(id => wrecks.find(w => w.id === id)).filter(w => w);
 
-      const response = await fetch('http://localhost:3001/api/export/gpx', {
+      const response = await fetch(`${API_URL}/api/export/gpx`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -952,7 +701,7 @@ const ShipwreckExplorer = () => {
     ];
 
     try {
-      const response = await fetch(`http://localhost:3001/api/wrecks/${selectedWreck.id}/external-resources`, {
+      const response = await fetch(`${API_URL}/api/wrecks/${selectedWreck.id}/external-resources`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ externalImages: updatedExternalImages })
@@ -991,7 +740,7 @@ const ShipwreckExplorer = () => {
     ];
 
     try {
-      const response = await fetch(`http://localhost:3001/api/wrecks/${selectedWreck.id}/external-resources`, {
+      const response = await fetch(`${API_URL}/api/wrecks/${selectedWreck.id}/external-resources`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ documentationLinks: updatedDocLinks })
@@ -1015,7 +764,7 @@ const ShipwreckExplorer = () => {
     const updatedExternalImages = selectedWreck.external_images.filter((_, i) => i !== index);
 
     try {
-      const response = await fetch(`http://localhost:3001/api/wrecks/${selectedWreck.id}/external-resources`, {
+      const response = await fetch(`${API_URL}/api/wrecks/${selectedWreck.id}/external-resources`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ externalImages: updatedExternalImages })
@@ -1033,7 +782,7 @@ const ShipwreckExplorer = () => {
     const updatedDocLinks = selectedWreck.documentation_links.filter((_, i) => i !== index);
 
     try {
-      const response = await fetch(`http://localhost:3001/api/wrecks/${selectedWreck.id}/external-resources`, {
+      const response = await fetch(`${API_URL}/api/wrecks/${selectedWreck.id}/external-resources`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ documentationLinks: updatedDocLinks })
@@ -1207,50 +956,11 @@ const ShipwreckExplorer = () => {
     }
   }, []);
 
-  const calculateDistanceInMeters = (lat1, lon1, lat2, lon2) => {
-    const R = 6371e3;
-    const φ1 = lat1 * Math.PI / 180;
-    const φ2 = lat2 * Math.PI / 180;
-    const Δφ = (lat2 - lat1) * Math.PI / 180;
-    const Δλ = (lon2 - lon1) * Math.PI / 180;
+  // Use imported calculateDistance and formatDistance from utils/distance.js
 
-    const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
-              Math.cos(φ1) * Math.cos(φ2) *
-              Math.sin(Δλ/2) * Math.sin(Δλ/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-
-    return R * c;
-  };
-
-  const formatDistance = (meters) => {
-    if (meters < 1000) {
-      return `${Math.round(meters)}m`;
-    } else {
-      return `${(meters / 1000).toFixed(1)}km`;
-    }
-  };
-
-  const handleLogin = () => {
-    const user = usersData.find(
-      u => u.username === loginForm.username && u.password === loginForm.password
-    );
-    if (user) {
-      setCurrentUser({
-        id: user.id,
-        username: user.username,
-        displayName: user.displayName,
-        groupId: user.groupId,
-      });
-      setLoginModalOpen(false);
-      setLoginError('');
-      setLoginForm({ username: '', password: '' });
-    } else {
-      setLoginError(t.loginError);
-    }
-  };
-
+  // handleLogin is now provided by LoginModal component via useAuth hook
   const handleLogout = () => {
-    setCurrentUser(null);
+    logout();
   };
 
   const updateNoteVisibility = (wreckId, visibility) => {
@@ -1306,7 +1016,7 @@ const ShipwreckExplorer = () => {
 
   const exportGPX = async () => {
     try {
-      const response = await fetch('http://localhost:3001/api/export/gpx', {
+      const response = await fetch('${API_URL}/api/export/gpx', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1357,7 +1067,7 @@ const ShipwreckExplorer = () => {
       const formData = new FormData();
       formData.append('file', file);
 
-      const response = await fetch('http://localhost:3001/api/import/gpx', {
+      const response = await fetch('${API_URL}/api/import/gpx', {
         method: 'POST',
         body: formData
       });
@@ -1811,7 +1521,7 @@ const ShipwreckExplorer = () => {
           `);
 
           const distanceText = userLocation
-            ? ` - ${formatDistance(calculateDistanceInMeters(userLocation.latitude, userLocation.longitude, wreck.latitude, wreck.longitude))}`
+            ? ` - ${formatDistance(calculateDistance(userLocation.latitude, userLocation.longitude, wreck.latitude, wreck.longitude))}`
             : '';
           marker.bindTooltip(`${wreck.name} (${yearDisplay})${depthDisplay ? ` ${depthDisplay}` : ''}${distanceText}`, {
             direction: 'top',
@@ -2086,38 +1796,7 @@ const ShipwreckExplorer = () => {
     </div>
   );
 
-  const NoteEditor = React.memo(({ initialValue, onSave, onCancel, colorMode, currentTheme, t }) => {
-    const [localNoteText, setLocalNoteText] = useState(initialValue);
-
-    return (
-      <div className="space-y-2">
-        <div data-color-mode={colorMode}>
-          <MDEditor
-            value={localNoteText}
-            onChange={(value) => setLocalNoteText(value || '')}
-            preview="edit"
-            height={300}
-            visibleDragbar={false}
-            extraCommands={[]}
-          />
-        </div>
-        <div className="flex space-x-2">
-          <button
-            onClick={() => onSave(localNoteText)}
-            className={`px-3 py-1 rounded text-sm text-white ${currentTheme.button}`}
-          >
-            {t.save}
-          </button>
-          <button
-            onClick={onCancel}
-            className={`px-3 py-1 rounded text-sm ${currentTheme.buttonSecondary}`}
-          >
-            {t.cancel}
-          </button>
-        </div>
-      </div>
-    );
-  });
+  // NoteEditor is now imported from ./components/NoteEditor
 
   const Sidebar = () => (
     <div className={`sidebar w-96 ${currentTheme.cardBg} border-l ${currentTheme.border} p-6 overflow-y-auto`}>
@@ -2426,76 +2105,27 @@ const ShipwreckExplorer = () => {
           </div>
 
           {/* Weather Information */}
-          <div>
-            <h4 className={`font-semibold ${currentTheme.text} mb-2`}>{t.currentWeather}</h4>
-            {weatherLoading ? (
-              <p className={`${currentTheme.textSecondary} text-sm`}>Loading weather...</p>
-            ) : weatherData ? (
-              <div className={`${currentTheme.cardBg} border ${currentTheme.border} rounded-lg p-3 space-y-2`}>
-                {weatherData.temperature !== null && (
-                  <div className="flex justify-between items-center">
-                    <span className={`${currentTheme.textSecondary} text-sm`}>{t.temperature}</span>
-                    <span className={`${currentTheme.text} font-medium`}>{weatherData.temperature}°C</span>
-                  </div>
-                )}
-                {weatherData.windSpeed !== null && (
-                  <div className="flex justify-between items-center">
-                    <span className={`${currentTheme.textSecondary} text-sm`}>{t.windSpeed}</span>
-                    <span className={`${currentTheme.text} font-medium`}>
-                      {weatherData.windSpeed} m/s
-                      {weatherData.windDirection !== null && ` (${weatherData.windDirection}°)`}
-                    </span>
-                  </div>
-                )}
-                {weatherData.visibility !== null && (
-                  <div className="flex justify-between items-center">
-                    <span className={`${currentTheme.textSecondary} text-sm`}>{t.visibility}</span>
-                    <span className={`${currentTheme.text} font-medium`}>{weatherData.visibility} km</span>
-                  </div>
-                )}
-                {weatherData.cached && (
-                  <p className={`${currentTheme.textSecondary} text-xs italic`}>
-                    {weatherData.expired ? '⚠️ Data may be outdated' : 'Cached data'}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className={`${currentTheme.textSecondary} text-sm`}>{t.weatherUnavailable}</p>
-            )}
-          </div>
+          <WeatherWidget
+            weatherData={weatherData}
+            isLoading={weatherLoading}
+            theme={currentTheme}
+            t={t}
+          />
 
           {/* Tide Information */}
-          <div>
-            <h4 className={`font-semibold ${currentTheme.text} mb-2`}>{t.tideInfo}</h4>
-            {tideLoading ? (
-              <p className={`${currentTheme.textSecondary} text-sm`}>Loading tide data...</p>
-            ) : tideData && tideData.available ? (
-              <div className={`${currentTheme.cardBg} border ${currentTheme.border} rounded-lg p-3 space-y-2`}>
-                <div className="flex justify-between items-center">
-                  <span className={`${currentTheme.textSecondary} text-sm`}>{t.waterLevel}</span>
-                  <span className={`${currentTheme.text} font-medium`}>
-                    {tideData.waterLevel} {tideData.unit}
-                  </span>
-                </div>
-                {tideData.station && (
-                  <p className={`${currentTheme.textSecondary} text-xs`}>
-                    Station: {tideData.station.name} ({tideData.station.distance} km away)
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className={`${currentTheme.textSecondary} text-sm`}>
-                {tideData?.message || 'Tide data unavailable'}
-              </p>
-            )}
-          </div>
+          <TideWidget
+            tideData={tideData}
+            isLoading={tideLoading}
+            theme={currentTheme}
+            t={t}
+          />
 
           {userLocation && (
             <div>
               <h4 className={`font-semibold ${currentTheme.text} mb-2`}>{t.distanceFromYou}</h4>
               <p className={`${currentTheme.textSecondary} text-sm`}>
                 {formatDistance(
-                  calculateDistanceInMeters(
+                  calculateDistance(
                     userLocation.latitude,
                     userLocation.longitude,
                     selectedWreck.latitude,
@@ -2596,7 +2226,7 @@ const ShipwreckExplorer = () => {
                     onSave={saveNote}
                     onCancel={() => setEditingNote(false)}
                     colorMode={theme === 'dark' || theme === 'solarizedDark' || theme === 'solarizedGruvbox' ? 'dark' : 'light'}
-                    currentTheme={currentTheme}
+                    theme={currentTheme}
                     t={t}
                   />
                 ) : (
@@ -3327,95 +2957,31 @@ const ShipwreckExplorer = () => {
         </div>
       )}
 
-      {helpVisible && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000]" onClick={() => setHelpVisible(false)}>
-          <div className={`${currentTheme.cardBg} ${currentTheme.text} rounded-lg shadow-xl p-6 max-w-md mx-4`} onClick={e => e.stopPropagation()}>
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">{t.keyboardShortcuts}</h2>
-              <button onClick={() => setHelpVisible(false)} className={`p-1 rounded ${currentTheme.buttonSecondary}`}>
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-3 text-sm">
-              <div>
-                <h3 className="font-semibold mb-1">{t.navigation}</h3>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1 ${currentTheme.textSecondary}">
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">h</kbd> {t.panLeft}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">l</kbd> {t.panRight}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">k</kbd> {t.panUp}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">j</kbd> {t.panDown}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">+</kbd> {t.zoomIn}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">-</kbd> {t.zoomOut}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">g</kbd> {t.goToGps}</span>
-                </div>
-              </div>
-              <div>
-                <h3 className="font-semibold mb-1">{t.mapLayers}</h3>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">m</kbd> {t.toggleLayers}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">1</kbd> OpenStreetMap</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">2</kbd> Lantmäteriet</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">3</kbd> {t.navigation}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">4</kbd> Terrain</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">5</kbd> Satellite</span>
-                </div>
-              </div>
-              <div>
-                <h3 className="font-semibold mb-1">{t.general}</h3>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">/</kbd> {t.searchKey}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">?</kbd> {t.thisHelp}</span>
-                  <span><kbd className="px-1.5 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-xs">Esc</kbd> {t.closeOverlay}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <HelpModal
+        isOpen={helpVisible}
+        onClose={() => setHelpVisible(false)}
+        theme={currentTheme}
+        t={t}
+      />
 
-      {loginModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000]" onClick={() => setLoginModalOpen(false)}>
-          <div className={`${currentTheme.cardBg} ${currentTheme.text} rounded-lg shadow-xl p-6 w-80 mx-4`} onClick={e => e.stopPropagation()}>
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">{t.login}</h2>
-              <button onClick={() => setLoginModalOpen(false)} className={`p-1 rounded ${currentTheme.buttonSecondary}`}>
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-4">
-              <div>
-                <label className={`block text-sm ${currentTheme.textSecondary} mb-1`}>{t.username}</label>
-                <input
-                  type="text"
-                  value={loginForm.username}
-                  onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
-                  className={`w-full p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
-                  autoFocus
-                />
-              </div>
-              <div>
-                <label className={`block text-sm ${currentTheme.textSecondary} mb-1`}>{t.password}</label>
-                <input
-                  type="password"
-                  value={loginForm.password}
-                  onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-                  onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
-                  className={`w-full p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
-                />
-              </div>
-              {loginError && (
-                <p className="text-red-500 text-sm">{loginError}</p>
-              )}
-              <button
-                onClick={handleLogin}
-                className={`w-full py-2 rounded-lg ${currentTheme.button}`}
-              >
-                {t.login}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <LoginModal
+        isOpen={loginModalOpen}
+        onClose={() => { setLoginModalOpen(false); clearError(); }}
+        onLogin={login}
+        error={loginError}
+        isLoading={isLoggingIn}
+        theme={currentTheme}
+        t={t}
+      />
+
+      <LoadRoutesModal
+        isOpen={loadRouteModalOpen}
+        onClose={() => setLoadRouteModalOpen(false)}
+        routes={savedRoutes}
+        onLoadRoute={loadRoute}
+        theme={currentTheme}
+        t={t}
+      />
 
       {csvImportModalOpen && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000]" onClick={() => { if (!csvModalJustOpened.current) setCsvImportModalOpen(false); }}>
@@ -3472,109 +3038,24 @@ const ShipwreckExplorer = () => {
 
           {/* Route Planning Panel */}
           {routePlanningMode && currentView === 'map' && (
-            <div className={`absolute bottom-4 left-4 w-80 ${currentTheme.cardBg} border ${currentTheme.border} rounded-lg shadow-xl p-4 z-[1000]`}>
-              <div className="flex justify-between items-center mb-3">
-                <h3 className={`font-bold ${currentTheme.text}`}>{t.routePlanning}</h3>
-                <button
-                  onClick={() => setRoutePlanningMode(false)}
-                  className={`p-1 rounded ${currentTheme.buttonSecondary}`}
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                {/* Route Name Input */}
-                <div>
-                  <label className={`text-xs ${currentTheme.textSecondary}`}>{t.routeName}</label>
-                  <input
-                    type="text"
-                    value={routeName}
-                    onChange={(e) => setRouteName(e.target.value)}
-                    placeholder="My Dive Route"
-                    className={`w-full mt-1 p-2 border ${currentTheme.border} rounded-lg ${currentTheme.cardBg} ${currentTheme.text}`}
-                  />
-                </div>
-
-                {/* Selected Wrecks List */}
-                <div>
-                  <div className="flex justify-between items-center mb-2">
-                    <span className={`text-xs ${currentTheme.textSecondary}`}>
-                      Wrecks: {selectedRouteWrecks.length}
-                    </span>
-                    {selectedRouteWrecks.length > 0 && (
-                      <span className={`text-xs ${currentTheme.textSecondary}`}>
-                        {t.totalDistance}: {calculateTotalRouteDistance(selectedRouteWrecks).toFixed(2)} km
-                      </span>
-                    )}
-                  </div>
-
-                  {selectedRouteWrecks.length > 0 && (
-                    <div className={`max-h-32 overflow-y-auto space-y-1 p-2 border ${currentTheme.border} rounded`}>
-                      {selectedRouteWrecks.map((wreckId, index) => {
-                        const wreck = wrecks.find(w => w.id === wreckId);
-                        return wreck ? (
-                          <div key={wreckId} className="flex justify-between items-center text-sm">
-                            <span className={currentTheme.text}>{index + 1}. {wreck.name}</span>
-                            <button
-                              onClick={() => removeWreckFromRoute(wreckId)}
-                              className={`p-1 rounded ${currentTheme.buttonSecondary}`}
-                              title={t.removeFromRoute}
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </div>
-                        ) : null;
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Action Buttons */}
-                <div className="space-y-2">
-                  {selectedRouteWrecks.length >= 2 && (
-                    <button
-                      onClick={optimizeRouteOrder}
-                      className={`w-full px-3 py-2 rounded-lg text-sm ${currentTheme.buttonSecondary}`}
-                    >
-                      {t.optimizeRoute}
-                    </button>
-                  )}
-
-                  {selectedRouteWrecks.length > 0 && (
-                    <>
-                      <button
-                        onClick={saveRoute}
-                        className={`w-full px-3 py-2 rounded-lg text-sm text-white ${currentTheme.button}`}
-                      >
-                        {t.saveRoute}
-                      </button>
-
-                      <button
-                        onClick={exportRouteGPX}
-                        className={`w-full px-3 py-2 rounded-lg text-sm ${currentTheme.buttonSecondary}`}
-                      >
-                        {t.exportRouteGPX}
-                      </button>
-
-                      <button
-                        onClick={clearRoute}
-                        className={`w-full px-3 py-2 rounded-lg text-sm ${currentTheme.buttonSecondary}`}
-                      >
-                        {t.clearRoute}
-                      </button>
-                    </>
-                  )}
-                </div>
-
-                {/* Instructions */}
-                {selectedRouteWrecks.length === 0 && (
-                  <p className={`text-xs ${currentTheme.textSecondary} italic`}>
-                    Click wrecks on the map to add them to your route
-                  </p>
-                )}
-              </div>
-            </div>
+            <RoutePlanningPanel
+              routeName={routeName}
+              onRouteNameChange={setRouteName}
+              selectedWreckIds={selectedRouteWrecks}
+              wrecks={wrecks}
+              currentUser={currentUser}
+              loadingRoutes={loadingRoutes}
+              onClose={() => setRoutePlanningMode(false)}
+              onLoadRoutes={fetchSavedRoutes}
+              onRemoveWreck={removeWreckFromRoute}
+              onOptimize={optimizeRouteOrder}
+              onSave={saveRoute}
+              onExportGPX={exportRouteGPX}
+              onClear={clearRoute}
+              calculateTotalDistance={calculateTotalRouteDistance}
+              theme={currentTheme}
+              t={t}
+            />
           )}
         </div>
 

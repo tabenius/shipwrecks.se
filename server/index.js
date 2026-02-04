@@ -12,6 +12,8 @@ import bodyParser from 'body-parser';
 import crypto from 'crypto';
 import { fileTypeFromFile } from 'file-type';
 import { parseGPX, generateGPX, validateGPX } from './gpx.js';
+import bcrypt from 'bcrypt';
+import rateLimit from 'express-rate-limit';
 
 // Database imports
 import { query as dbQuery, closePool } from './database.js';
@@ -359,6 +361,120 @@ const upload = multer({
     }
 
     cb(null, true);
+  }
+});
+
+// ============================================================================
+// AUTHENTICATION ROUTES
+// ============================================================================
+
+/**
+ * Login endpoint
+ * POST /api/auth/login
+ * Body: { username, password }
+ * Returns: { user: { id, username, displayName, groupId, isAdmin } }
+ */
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { username, password } = req.body;
+
+    if (!username || !password) {
+      return res.status(400).json({
+        error: 'Missing credentials',
+        code: 'MISSING_CREDENTIALS',
+        message: 'Username and password are required'
+      });
+    }
+
+    // Find user by username
+    const user = await usersRepo.findByUsername(username);
+
+    if (!user) {
+      // Use same error for both invalid username and password (security)
+      return res.status(401).json({
+        error: 'Invalid credentials',
+        code: 'INVALID_CREDENTIALS',
+        message: 'Invalid username or password'
+      });
+    }
+
+    // Verify password
+    const isValidPassword = await bcrypt.compare(password, user.password_hash);
+
+    if (!isValidPassword) {
+      return res.status(401).json({
+        error: 'Invalid credentials',
+        code: 'INVALID_CREDENTIALS',
+        message: 'Invalid username or password'
+      });
+    }
+
+    // Return user data (excluding password hash)
+    res.json({
+      user: {
+        id: user.id,
+        username: user.username,
+        displayName: user.display_name,
+        groupId: user.group_id,
+        isAdmin: user.is_admin || false
+      }
+    });
+
+  } catch (error) {
+    logger.error('Login error:', error);
+    res.status(500).json({
+      error: 'Login failed',
+      code: 'LOGIN_ERROR',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * Get current user info
+ * GET /api/auth/me
+ * Query: ?userId=...
+ * Returns: { user: { id, username, displayName, groupId, isAdmin } }
+ */
+app.get('/api/auth/me', async (req, res) => {
+  try {
+    const { userId } = req.query;
+
+    if (!userId) {
+      return res.status(401).json({
+        error: 'Not authenticated',
+        code: 'NOT_AUTHENTICATED',
+        message: 'No user session found'
+      });
+    }
+
+    const user = await usersRepo.findById(userId);
+
+    if (!user) {
+      return res.status(401).json({
+        error: 'Invalid user',
+        code: 'INVALID_USER',
+        message: 'User session is no longer valid'
+      });
+    }
+
+    res.json({
+      user: {
+        id: user.id,
+        username: user.username,
+        displayName: user.display_name,
+        groupId: user.group_id,
+        isAdmin: user.is_admin || false
+      }
+    });
+
+  } catch (error) {
+    logger.error('Get user error:', error);
+    res.status(500).json({
+      error: 'Failed to get user',
+      code: 'AUTH_ERROR',
+      message: error.message
+    });
   }
 });
 
@@ -1649,8 +1765,25 @@ app.post('/api/wrecks/save', requireAuth, async (req, res) => {
 // WEATHER & TIDE API
 // ============================================================================
 
+// Rate limiter for weather/tide API (30 requests per minute per IP)
+const weatherRateLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 30, // 30 requests per minute
+  message: {
+    error: 'Too many weather requests',
+    message: 'Please wait before requesting weather data again',
+    retryAfter: 60
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => {
+    // Use user ID if authenticated, otherwise IP address
+    return req.query.userId || req.ip;
+  }
+});
+
 // Get weather for a wreck
-app.get('/api/weather/:wreckId', async (req, res) => {
+app.get('/api/weather/:wreckId', weatherRateLimiter, async (req, res) => {
   try {
     const wreck = await wrecksRepo.findById(req.params.wreckId);
 
@@ -1674,7 +1807,7 @@ app.get('/api/weather/:wreckId', async (req, res) => {
 });
 
 // Get weather for specific coordinates
-app.get('/api/weather/coords/:lat/:lon', async (req, res) => {
+app.get('/api/weather/coords/:lat/:lon', weatherRateLimiter, async (req, res) => {
   try {
     const lat = parseFloat(req.params.lat);
     const lon = parseFloat(req.params.lon);
@@ -1699,7 +1832,7 @@ app.get('/api/weather/coords/:lat/:lon', async (req, res) => {
 });
 
 // Get tide information for a wreck
-app.get('/api/tide/:wreckId', async (req, res) => {
+app.get('/api/tide/:wreckId', weatherRateLimiter, async (req, res) => {
   try {
     const wreck = await wrecksRepo.findById(req.params.wreckId);
 
@@ -1723,7 +1856,7 @@ app.get('/api/tide/:wreckId', async (req, res) => {
 });
 
 // Get tide information for specific coordinates
-app.get('/api/tide/coords/:lat/:lon', async (req, res) => {
+app.get('/api/tide/coords/:lat/:lon', weatherRateLimiter, async (req, res) => {
   try {
     const lat = parseFloat(req.params.lat);
     const lon = parseFloat(req.params.lon);
@@ -1820,25 +1953,101 @@ const server = app.listen(PORT, () => {
   logger.info(`🗄️  Database: PostgreSQL`);
 });
 
-// Graceful shutdown
-process.on('SIGTERM', async () => {
-  logger.info('SIGTERM signal received: closing HTTP server');
-  server.close(async () => {
-    logger.info('HTTP server closed');
-    await closePool();
-    logger.info('Database pool closed');
-    process.exit(0);
-  });
-});
+// Schedule weather cache cleanup every hour
+const CACHE_CLEANUP_INTERVAL = 60 * 60 * 1000; // 1 hour
+let cleanupTimer = null;
 
-process.on('SIGINT', async () => {
-  logger.info('SIGINT signal received: closing HTTP server');
+const runCacheCleanup = async () => {
+  try {
+    const deletedCount = await weatherService.cleanupExpiredCache();
+    if (deletedCount > 0) {
+      logger.info(`Weather cache cleanup: removed ${deletedCount} expired entries`);
+    }
+  } catch (error) {
+    logger.error('Weather cache cleanup error:', error.message);
+  }
+};
+
+// Schedule materialized views refresh every 15 minutes
+const MV_REFRESH_INTERVAL = 15 * 60 * 1000; // 15 minutes
+let mvRefreshTimer = null;
+
+const refreshMaterializedViews = async () => {
+  try {
+    // Check if materialized views exist first
+    const checkResult = await dbQuery(`
+      SELECT matviewname FROM pg_matviews
+      WHERE schemaname = 'public' AND matviewname = 'mv_wreck_current_state'
+    `);
+
+    if (checkResult.rows.length > 0) {
+      await dbQuery('SELECT refresh_all_materialized_views()');
+      logger.debug('Materialized views refreshed');
+    }
+  } catch (error) {
+    // Silently ignore if materialized views don't exist yet
+    if (!error.message.includes('does not exist')) {
+      logger.error('Materialized views refresh error:', error.message);
+    }
+  }
+};
+
+// Schedule revision archival daily (runs at startup then every 24 hours)
+const ARCHIVAL_INTERVAL = 24 * 60 * 60 * 1000; // 24 hours
+let archivalTimer = null;
+
+const runRevisionArchival = async () => {
+  try {
+    // Check if archival table exists
+    const checkResult = await dbQuery(`
+      SELECT tablename FROM pg_tables
+      WHERE schemaname = 'public' AND tablename = 'wreck_revisions_archive'
+    `);
+
+    if (checkResult.rows.length > 0) {
+      const result = await dbQuery('SELECT * FROM run_archival()');
+      const stats = result.rows[0];
+      if (stats.total > 0) {
+        logger.info(`Revision archival: ${stats.total} revisions archived ` +
+          `(age: ${stats.old_revisions}, soft-deleted: ${stats.soft_deleted}, orphaned: ${stats.orphaned})`);
+      }
+    }
+  } catch (error) {
+    // Silently ignore if archival tables don't exist yet
+    if (!error.message.includes('does not exist')) {
+      logger.error('Revision archival error:', error.message);
+    }
+  }
+};
+
+// Run initial tasks after 5 minutes (let server stabilize first)
+setTimeout(() => {
+  runCacheCleanup();
+  refreshMaterializedViews();
+  runRevisionArchival();
+  // Then run on schedule
+  cleanupTimer = setInterval(runCacheCleanup, CACHE_CLEANUP_INTERVAL);
+  mvRefreshTimer = setInterval(refreshMaterializedViews, MV_REFRESH_INTERVAL);
+  archivalTimer = setInterval(runRevisionArchival, ARCHIVAL_INTERVAL);
+  logger.info('Scheduled tasks initialized (cache: hourly, MV: 15min, archival: daily)');
+}, 5 * 60 * 1000);
+
+// Graceful shutdown
+const gracefulShutdown = async (signal) => {
+  logger.info(`${signal} signal received: closing HTTP server`);
+  if (cleanupTimer) clearInterval(cleanupTimer);
+  if (mvRefreshTimer) clearInterval(mvRefreshTimer);
+  if (archivalTimer) clearInterval(archivalTimer);
+  logger.info('Scheduled task timers cleared');
   server.close(async () => {
     logger.info('HTTP server closed');
     await closePool();
     logger.info('Database pool closed');
     process.exit(0);
   });
-});
+};
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 export default app;
