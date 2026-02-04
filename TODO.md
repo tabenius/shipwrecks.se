@@ -28,40 +28,34 @@
   - Frontend now authenticates against server API
   - Session persists in localStorage with 30-min timeout
 
-### 3. Database Schema Migration Status ⚠️ ACTION REQUIRED
+### 3. ~~Database Schema Migration Status~~ ✅ COMPLETED
 - **Severity:** HIGH - Deployment Blocker
-- **Files:** `database/init/03-features.sql`, `database/init/04-revisions.sql`
-- **Issue:** ❌ VERIFIED: 16 schema elements missing from database
-- **Verification Completed:** ✅ Run `npm run verify-schema` to check status
-- **Missing Elements:**
-  - 4 tables: `images`, `weather_cache`, `route_plans`, `wreck_revisions`
-  - 5 columns: `groups.owner_id`, `wrecks.starred`, `wrecks.note_visibility`, `wrecks.external_images`, `wrecks.documentation_links`
-  - 3 views: `wrecks_with_revisions`, `wreck_revision_counts`, `route_plans_with_wrecks`
-  - 4 functions: `get_wreck_current_value`, `get_wreck_notes`, `is_wreck_starred`, `update_modified_column`
-- **Fix Required (User Must Run):**
-  ```bash
-  docker exec shipwrecks-db psql -U shipwrecks -d shipwrecks -f /docker-entrypoint-initdb.d/03-features.sql
-  docker exec shipwrecks-db psql -U shipwrecks -d shipwrecks -f /docker-entrypoint-initdb.d/04-revisions.sql
-  cd server && npm run verify-schema  # Verify migrations applied
-  ```
-- **Impact:** Weather, routes, revisions, and external resources features won't work until migrations applied
-- **Status:** Pending user action (Docker permissions required)
+- **Status:** ✅ FIXED
+- **Files:** `database/init/03-features.sql`, `database/init/04-revisions.sql`, `database/init/05-fix-missing.sql`
+- **Resolution:**
+  - Created fix migration `05-fix-missing.sql` for missing columns
+  - User ran SQL commands directly via Docker exec
+  - All schema elements now present in database
+  - Verified with `npm run verify-schema`
 
 ---
 
 ## 🟡 HIGH PRIORITY (User-Facing Features)
 
-### 4. Tide Information Not Implemented
+### 4. ~~Tide Information~~ ✅ COMPLETED
 - **Severity:** MEDIUM - Missing Feature
-- **Status:** Planned but not implemented
-- **Plan Reference:** Phase 2.3 (plan file lines 155-173)
-- **Files to Create/Modify:**
-  - Extend `server/services/weather.js` with `getTideForLocation()`
-  - Update `server/index.js` with tide endpoint
-  - Update `src/App.jsx` to display tide data in Sidebar
-- **SMHI API:** `https://opendata-download-ocobs.smhi.se/api/version/latest/parameter/2/station/{station}/period/latest-day/data.json`
-- **Cache TTL:** 24 hours (longer than weather)
-- **Estimated Effort:** 4-6 hours
+- **Status:** ✅ IMPLEMENTED
+- **Files:**
+  - `server/services/weather.js` - `getTideForLocation()` with nearest station detection
+  - `server/index.js` - Tide API endpoints (`/api/tide/:wreckId`, `/api/tide/coords/:lat/:lon`)
+  - `src/components/TideWidget.jsx` - Tide display component
+  - `src/App.jsx` - State management and TideWidget integration
+  - `src/i18n/translations.js` - EN/SV translations for tide UI
+- **Features:**
+  - Fetches water level from nearest SMHI tide station
+  - Displays station name and distance
+  - Loading and error states handled
+  - Integrated in wreck detail sidebar
 
 ### 5. ~~Print CSS Not Implemented~~ ✅ COMPLETED
 - **Severity:** LOW - UX Enhancement
@@ -90,18 +84,20 @@
 - **Files:** `src/App.jsx` (route planning section)
 - **Resolution:** All route planning features implemented
 
-### 7. External Resources UI Incomplete
+### 7. ~~External Resources UI~~ ✅ COMPLETED
 - **Severity:** LOW - Feature Enhancement
-- **Status:** State variables exist, UI partially implemented
-- **Current State:**
-  - Backend endpoint exists ✓
-  - Database columns exist ✓
-  - Frontend state variables exist ✓
-  - Missing: Full UI for adding/displaying external images
-  - Missing: Full UI for adding/displaying documentation links
-- **Files to Modify:** `src/App.jsx` (external resources section)
-- **Plan Reference:** Phase 3.4 (plan file lines 254-299)
-- **Estimated Effort:** 4-6 hours
+- **Status:** ✅ IMPLEMENTED
+- **Files:**
+  - `server/index.js` - PUT `/api/wrecks/:id/external-resources` endpoint
+  - `src/App.jsx` - Full UI for external images and documentation links
+  - `src/i18n/translations.js` - EN/SV translations
+- **Features:**
+  - Add external images with URL, title, source
+  - Display external images with thumbnails
+  - Add documentation links with URL, title, type (article/video/website)
+  - Display documentation links with type labels
+  - Remove external images and documentation links
+  - URL validation on frontend and backend
 
 ---
 
@@ -160,26 +156,26 @@
 
 ## 🔵 LOW PRIORITY (Nice to Have)
 
-### 11. Weather Cache Cleanup
+### 11. ~~Weather Cache Cleanup~~ ✅ COMPLETED
 - **Severity:** LOW - Performance/Storage
-- **Status:** Cache table exists, no automatic cleanup
-- **Issue:** Expired weather cache entries never removed
-- **Fix Options:**
-  - Add periodic cleanup job (cron or pg_cron)
-  - Add cleanup on query (delete expired entries before SELECT)
-  - Add TTL with PostgreSQL extension
-- **File:** `server/services/weather.js` or new cron job
-- **Estimated Effort:** 2-3 hours
+- **Status:** ✅ IMPLEMENTED
+- **Files:** `server/index.js`, `server/services/weather.js`
+- **Implementation:**
+  - Periodic cleanup job runs every hour via `setInterval`
+  - Initial cleanup runs 5 minutes after server start
+  - Cleanup timer cleared on graceful shutdown
+  - Logs number of expired entries removed
 
-### 12. Rate Limiting for Weather API
+### 12. ~~Rate Limiting for Weather API~~ ✅ COMPLETED
 - **Severity:** LOW - API Protection
-- **Status:** No rate limiting implemented
-- **Issue:** SMHI API could be overused
-- **Plan Reference:** Mentioned in architectural decisions
-- **Fix:** Implement rate limiting middleware (30 req/min per user)
-- **Library:** `express-rate-limit`
+- **Status:** ✅ IMPLEMENTED
 - **Files:** `server/index.js`
-- **Estimated Effort:** 2 hours
+- **Implementation:**
+  - Installed `express-rate-limit` package
+  - 30 requests per minute per user/IP
+  - Applied to all weather and tide endpoints
+  - Returns friendly error message with retry hint
+  - Uses user ID if authenticated, IP otherwise
 
 ### 13. GPX Import Base-Only Mode
 - **Severity:** LOW - Future Feature
@@ -256,9 +252,11 @@
 **Estimated Total Effort:** 60-80 hours
 
 **Blocking Issues (Must Fix Before Production):**
-1. Admin authentication missing
-2. Frontend authentication integration
-3. Database schema migration verification
+~~1. Admin authentication missing~~ ✅ DONE
+~~2. Frontend authentication integration~~ ✅ DONE
+~~3. Database schema migration verification~~ ✅ DONE
+
+**All critical blocking issues resolved!**
 
 **Quick Wins (High Value, Low Effort):**
 - Print CSS (2-3 hours, improves UX)

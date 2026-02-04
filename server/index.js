@@ -13,6 +13,7 @@ import crypto from 'crypto';
 import { fileTypeFromFile } from 'file-type';
 import { parseGPX, generateGPX, validateGPX } from './gpx.js';
 import bcrypt from 'bcrypt';
+import rateLimit from 'express-rate-limit';
 
 // Database imports
 import { query as dbQuery, closePool } from './database.js';
@@ -1764,8 +1765,25 @@ app.post('/api/wrecks/save', requireAuth, async (req, res) => {
 // WEATHER & TIDE API
 // ============================================================================
 
+// Rate limiter for weather/tide API (30 requests per minute per IP)
+const weatherRateLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 30, // 30 requests per minute
+  message: {
+    error: 'Too many weather requests',
+    message: 'Please wait before requesting weather data again',
+    retryAfter: 60
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => {
+    // Use user ID if authenticated, otherwise IP address
+    return req.query.userId || req.ip;
+  }
+});
+
 // Get weather for a wreck
-app.get('/api/weather/:wreckId', async (req, res) => {
+app.get('/api/weather/:wreckId', weatherRateLimiter, async (req, res) => {
   try {
     const wreck = await wrecksRepo.findById(req.params.wreckId);
 
@@ -1789,7 +1807,7 @@ app.get('/api/weather/:wreckId', async (req, res) => {
 });
 
 // Get weather for specific coordinates
-app.get('/api/weather/coords/:lat/:lon', async (req, res) => {
+app.get('/api/weather/coords/:lat/:lon', weatherRateLimiter, async (req, res) => {
   try {
     const lat = parseFloat(req.params.lat);
     const lon = parseFloat(req.params.lon);
@@ -1814,7 +1832,7 @@ app.get('/api/weather/coords/:lat/:lon', async (req, res) => {
 });
 
 // Get tide information for a wreck
-app.get('/api/tide/:wreckId', async (req, res) => {
+app.get('/api/tide/:wreckId', weatherRateLimiter, async (req, res) => {
   try {
     const wreck = await wrecksRepo.findById(req.params.wreckId);
 
@@ -1838,7 +1856,7 @@ app.get('/api/tide/:wreckId', async (req, res) => {
 });
 
 // Get tide information for specific coordinates
-app.get('/api/tide/coords/:lat/:lon', async (req, res) => {
+app.get('/api/tide/coords/:lat/:lon', weatherRateLimiter, async (req, res) => {
   try {
     const lat = parseFloat(req.params.lat);
     const lon = parseFloat(req.params.lon);
@@ -1935,25 +1953,45 @@ const server = app.listen(PORT, () => {
   logger.info(`🗄️  Database: PostgreSQL`);
 });
 
-// Graceful shutdown
-process.on('SIGTERM', async () => {
-  logger.info('SIGTERM signal received: closing HTTP server');
-  server.close(async () => {
-    logger.info('HTTP server closed');
-    await closePool();
-    logger.info('Database pool closed');
-    process.exit(0);
-  });
-});
+// Schedule weather cache cleanup every hour
+const CACHE_CLEANUP_INTERVAL = 60 * 60 * 1000; // 1 hour
+let cleanupTimer = null;
 
-process.on('SIGINT', async () => {
-  logger.info('SIGINT signal received: closing HTTP server');
+const runCacheCleanup = async () => {
+  try {
+    const deletedCount = await weatherService.cleanupExpiredCache();
+    if (deletedCount > 0) {
+      logger.info(`Weather cache cleanup: removed ${deletedCount} expired entries`);
+    }
+  } catch (error) {
+    logger.error('Weather cache cleanup error:', error.message);
+  }
+};
+
+// Run initial cleanup after 5 minutes (let server stabilize first)
+setTimeout(() => {
+  runCacheCleanup();
+  // Then run every hour
+  cleanupTimer = setInterval(runCacheCleanup, CACHE_CLEANUP_INTERVAL);
+  logger.info('Weather cache cleanup scheduled (hourly)');
+}, 5 * 60 * 1000);
+
+// Graceful shutdown
+const gracefulShutdown = async (signal) => {
+  logger.info(`${signal} signal received: closing HTTP server`);
+  if (cleanupTimer) {
+    clearInterval(cleanupTimer);
+    logger.info('Cache cleanup timer cleared');
+  }
   server.close(async () => {
     logger.info('HTTP server closed');
     await closePool();
     logger.info('Database pool closed');
     process.exit(0);
   });
-});
+};
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 export default app;
