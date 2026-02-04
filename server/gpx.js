@@ -25,7 +25,11 @@ export function parseGPX(gpxContent) {
 
     // Extract name
     const nameMatch = wptContent.match(/<name>([\s\S]*?)<\/name>/i);
-    const name = nameMatch ? nameMatch[1].trim() : '';
+    let name = nameMatch ? nameMatch[1].trim() : '';
+
+    // Clean up DOS 8.3 filename artifacts (e.g., "ANDREA~1" -> "ANDREA")
+    // These are truncated names from old file systems
+    name = name.replace(/~\d+$/, '');
 
     // Extract description
     const descMatch = wptContent.match(/<desc>([\s\S]*?)<\/desc>/i);
@@ -35,26 +39,69 @@ export function parseGPX(gpxContent) {
     const cmtMatch = wptContent.match(/<cmt>([\s\S]*?)<\/cmt>/i);
     const comment = cmtMatch ? cmtMatch[1].trim() : '';
 
-    // Extract elevation (depth can be negative elevation)
-    const eleMatch = wptContent.match(/<ele>([\s\S]*?)<\/ele>/i);
+    // Extract depth from multiple sources
     let depth = null;
+
+    // 1. Try elevation tag (negative elevation = depth below sea level)
+    const eleMatch = wptContent.match(/<ele>([\s\S]*?)<\/ele>/i);
     if (eleMatch) {
       const elevation = parseFloat(eleMatch[1]);
-      // Negative elevation = depth below sea level
       if (elevation < 0) {
         depth = Math.abs(elevation);
       }
     }
 
-    // Extract time (could contain year info)
-    const timeMatch = wptContent.match(/<time>([\s\S]*?)<\/time>/i);
-    const timeStr = timeMatch ? timeMatch[1].trim() : null;
+    // 2. Try parsing depth from description (e.g., "Depth = 5 m" or "Depth: 10m")
+    if (depth === null && description) {
+      const depthFromDesc = description.match(/Depth\s*[=:]\s*(\d+(?:\.\d+)?)\s*m/i);
+      if (depthFromDesc) {
+        depth = parseFloat(depthFromDesc[1]);
+      }
+    }
+
+    // 3. Try parsing depth from comment
+    if (depth === null && comment) {
+      const depthFromCmt = comment.match(/Depth\s*[=:]\s*(\d+(?:\.\d+)?)\s*m/i);
+      if (depthFromCmt) {
+        depth = parseFloat(depthFromCmt[1]);
+      }
+    }
+
+    // Extract year from multiple sources
     let year = null;
-    if (timeStr) {
+
+    // 1. Try time tag
+    const timeMatch = wptContent.match(/<time>([\s\S]*?)<\/time>/i);
+    if (timeMatch) {
+      const timeStr = timeMatch[1].trim();
       const yearMatch = timeStr.match(/(\d{4})/);
       if (yearMatch) {
         year = parseInt(yearMatch[1]);
       }
+    }
+
+    // 2. Try parsing year from description (e.g., "Sunk 1942" or "Year: 1890")
+    if (year === null && description) {
+      const yearFromDesc = description.match(/(?:sunk|year|sjönk|år)\s*[=:]?\s*(\d{4})/i);
+      if (yearFromDesc) {
+        year = parseInt(yearFromDesc[1]);
+      }
+    }
+
+    // 3. Try finding any 4-digit year in description (1700-2100 range)
+    if (year === null && description) {
+      const anyYear = description.match(/\b(1[789]\d{2}|20[0-2]\d)\b/);
+      if (anyYear) {
+        year = parseInt(anyYear[1]);
+      }
+    }
+
+    // Determine the actual description to use
+    // If description only contains depth info, use comment instead or leave empty
+    let finalDescription = description;
+    if (description && /^Depth\s*[=:]\s*\d+\s*m$/i.test(description)) {
+      // Description is only depth info, use comment or country instead
+      finalDescription = comment || '';
     }
 
     // Validate coordinates
@@ -66,9 +113,10 @@ export function parseGPX(gpxContent) {
       name: name || 'Unknown Waypoint',
       latitude: lat,
       longitude: lon,
-      description: description || comment || '',
+      description: finalDescription || comment || '',
       depth,
-      year
+      yearStart: year,
+      yearEnd: year
     });
   }
 
