@@ -168,41 +168,50 @@
   - Returns friendly error message with retry hint
   - Uses user ID if authenticated, IP otherwise
 
-### 13. GPX Import Base-Only Mode
+### 13. ~~GPX Import Base-Only Mode~~ ✅ COMPLETED
 - **Severity:** LOW - Future Feature
-- **Status:** Placeholder exists, not implemented
-- **File:** `server/scripts/import-gpx.js`
-- **Issue:** Cannot replace base wrecks while keeping revisions
-- **Blocker:** Database schema has `ON DELETE CASCADE` constraint
-- **Fix Required:**
-  - Change `wreck_revisions.wreck_id` to nullable, OR
-  - Change FK constraint to `ON DELETE SET NULL`
-  - Update import script to handle orphaned revisions
-  - Re-link revisions to new wrecks by matching name/coordinates
+- **Status:** ✅ IMPLEMENTED
+- **Files:**
+  - `database/init/06-base-only-import.sql` - Schema migration for orphaned revisions
+  - `server/scripts/import-gpx.js` - Updated with base-only mode support
+- **Features:**
+  - Schema changed from ON DELETE CASCADE to ON DELETE SET NULL
+  - Revisions store original wreck name/coordinates for re-linking
+  - `relink_orphaned_revisions()` function matches by name and/or coordinates
+  - Import script mode 3 now fully functional
+  - Orphaned revisions view for monitoring
 - **Use Case:** Re-importing official dataset without losing user contributions
-- **Estimated Effort:** 6-8 hours (includes schema migration)
 
-### 14. Materialized Views for Performance
+### 14. ~~Materialized Views for Performance~~ ✅ COMPLETED
 - **Severity:** LOW - Optimization
-- **Status:** Not implemented
-- **Plan Reference:** Mentioned in performance considerations (REVISIONS.md line 385)
-- **Issue:** Computing wreck current state is expensive for frequently accessed wrecks
-- **Fix:** Create materialized view for wreck current states
-- **Refresh Strategy:** On-demand or periodic refresh
-- **Impact:** Faster reads for popular wrecks, slower writes
-- **Estimated Effort:** 4-5 hours
+- **Status:** ✅ IMPLEMENTED
+- **Files:**
+  - `database/init/07-materialized-views.sql` - Three materialized views
+  - `server/index.js` - Auto-refresh every 15 minutes
+- **Views Created:**
+  - `mv_wreck_current_state` - Pre-computed wreck state with revisions applied
+  - `mv_user_wreck_prefs` - User stars and notes per wreck
+  - `mv_popular_wrecks` - Wrecks ranked by popularity score
+- **Features:**
+  - Concurrent refresh support (no blocking)
+  - Optimized indexes for common queries
+  - `refresh_all_materialized_views()` function
+  - Server auto-refreshes every 15 minutes
 
-### 15. Revision Archival Strategy
+### 15. ~~Revision Archival Strategy~~ ✅ COMPLETED
 - **Severity:** LOW - Long-term Maintenance
-- **Status:** Not implemented
-- **Plan Reference:** REVISIONS.md line 384
-- **Issue:** Revisions table will grow indefinitely
-- **Fix Options:**
-  - Archive old inactive revisions to separate table
-  - Archive revisions older than N years
-  - Compress old revisions
-- **When Needed:** When `wreck_revisions` table > 1M rows
-- **Estimated Effort:** 6-8 hours
+- **Status:** ✅ IMPLEMENTED
+- **Files:**
+  - `database/init/08-revision-archival.sql` - Archive tables and functions
+  - `server/index.js` - Daily archival job
+- **Features:**
+  - `wreck_revisions_archive` table for archived revisions
+  - Configurable thresholds (age: 2 years, soft-deleted: 30 days, orphaned: 90 days)
+  - `run_archival()` function archives based on three criteria
+  - `restore_revision_from_archive()` to recover archived revisions
+  - `archival_stats` view for monitoring
+  - Server runs archival daily automatically
+  - Archive reason tracking (age, soft_deleted, orphaned, manual)
 
 ---
 
@@ -235,8 +244,7 @@
 ## 📊 SUMMARY STATISTICS
 
 **Total Items:** 15
-- **Completed:** 12 (80%)
-- **Remaining:** 3 (20%)
+- **Completed:** 15 (100%) 🎉
 
 **Completed Items:**
 1. ✅ Admin authentication
@@ -251,13 +259,11 @@
 10. ✅ Project.md documentation
 11. ✅ Weather cache cleanup
 12. ✅ Rate limiting
+13. ✅ GPX import base-only mode
+14. ✅ Materialized views for performance
+15. ✅ Revision archival strategy
 
-**All critical, high, and medium priority issues resolved!**
-
-**Remaining Items (Low Priority - Future Optimizations):**
-- GPX import base-only mode
-- Materialized views for performance
-- Revision archival strategy
+**🎉 ALL ITEMS COMPLETE! Project is production-ready.**
 
 ---
 
@@ -281,11 +287,11 @@
 11. ~~Update Project.md documentation~~
 12. ~~Implement rate limiting~~
 
-### Phase 4: Optimizations (Future - Low Priority)
+### Phase 4: Optimizations ✅ COMPLETE
 13. ~~Weather cache cleanup~~
-14. GPX import base-only mode
-15. Materialized views
-16. Revision archival strategy
+14. ~~GPX import base-only mode~~
+15. ~~Materialized views~~
+16. ~~Revision archival strategy~~
 
 ---
 

@@ -1968,21 +1968,77 @@ const runCacheCleanup = async () => {
   }
 };
 
-// Run initial cleanup after 5 minutes (let server stabilize first)
+// Schedule materialized views refresh every 15 minutes
+const MV_REFRESH_INTERVAL = 15 * 60 * 1000; // 15 minutes
+let mvRefreshTimer = null;
+
+const refreshMaterializedViews = async () => {
+  try {
+    // Check if materialized views exist first
+    const checkResult = await dbQuery(`
+      SELECT matviewname FROM pg_matviews
+      WHERE schemaname = 'public' AND matviewname = 'mv_wreck_current_state'
+    `);
+
+    if (checkResult.rows.length > 0) {
+      await dbQuery('SELECT refresh_all_materialized_views()');
+      logger.debug('Materialized views refreshed');
+    }
+  } catch (error) {
+    // Silently ignore if materialized views don't exist yet
+    if (!error.message.includes('does not exist')) {
+      logger.error('Materialized views refresh error:', error.message);
+    }
+  }
+};
+
+// Schedule revision archival daily (runs at startup then every 24 hours)
+const ARCHIVAL_INTERVAL = 24 * 60 * 60 * 1000; // 24 hours
+let archivalTimer = null;
+
+const runRevisionArchival = async () => {
+  try {
+    // Check if archival table exists
+    const checkResult = await dbQuery(`
+      SELECT tablename FROM pg_tables
+      WHERE schemaname = 'public' AND tablename = 'wreck_revisions_archive'
+    `);
+
+    if (checkResult.rows.length > 0) {
+      const result = await dbQuery('SELECT * FROM run_archival()');
+      const stats = result.rows[0];
+      if (stats.total > 0) {
+        logger.info(`Revision archival: ${stats.total} revisions archived ` +
+          `(age: ${stats.old_revisions}, soft-deleted: ${stats.soft_deleted}, orphaned: ${stats.orphaned})`);
+      }
+    }
+  } catch (error) {
+    // Silently ignore if archival tables don't exist yet
+    if (!error.message.includes('does not exist')) {
+      logger.error('Revision archival error:', error.message);
+    }
+  }
+};
+
+// Run initial tasks after 5 minutes (let server stabilize first)
 setTimeout(() => {
   runCacheCleanup();
-  // Then run every hour
+  refreshMaterializedViews();
+  runRevisionArchival();
+  // Then run on schedule
   cleanupTimer = setInterval(runCacheCleanup, CACHE_CLEANUP_INTERVAL);
-  logger.info('Weather cache cleanup scheduled (hourly)');
+  mvRefreshTimer = setInterval(refreshMaterializedViews, MV_REFRESH_INTERVAL);
+  archivalTimer = setInterval(runRevisionArchival, ARCHIVAL_INTERVAL);
+  logger.info('Scheduled tasks initialized (cache: hourly, MV: 15min, archival: daily)');
 }, 5 * 60 * 1000);
 
 // Graceful shutdown
 const gracefulShutdown = async (signal) => {
   logger.info(`${signal} signal received: closing HTTP server`);
-  if (cleanupTimer) {
-    clearInterval(cleanupTimer);
-    logger.info('Cache cleanup timer cleared');
-  }
+  if (cleanupTimer) clearInterval(cleanupTimer);
+  if (mvRefreshTimer) clearInterval(mvRefreshTimer);
+  if (archivalTimer) clearInterval(archivalTimer);
+  logger.info('Scheduled task timers cleared');
   server.close(async () => {
     logger.info('HTTP server closed');
     await closePool();

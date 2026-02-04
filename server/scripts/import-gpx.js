@@ -49,24 +49,72 @@ async function clearAllData() {
 
 async function clearBaseWrecksOnly() {
   console.log('\n⚠️  WARNING: This will delete ALL wrecks but keep revisions!');
-  console.log('Note: Revisions will become orphaned and wrecks will be recreated with new IDs.');
+  console.log('Revisions will become orphaned and can be re-linked after import.');
   const confirm = await askQuestion('Are you sure? (yes/no): ');
 
   if (confirm.toLowerCase() === 'yes') {
     console.log('Clearing base wrecks only...');
-    // First, temporarily store revision data
-    const revisionsCount = await query('SELECT COUNT(*) as count FROM wreck_revisions');
-    console.log(`  Found ${revisionsCount.rows[0].count} revisions to preserve`);
 
-    // Delete wrecks (this will cascade to revisions due to FK constraint)
-    // So we need a different approach - we'll mark wrecks for deletion after matching
-    console.log('⚠️  Warning: Cannot preserve revisions with current schema.');
-    console.log('Revisions are tied to wreck IDs via CASCADE constraint.');
-    console.log('Please use "full clean" mode or "append" mode instead.');
-    return false;
+    // Check if the schema supports orphaned revisions
+    try {
+      const schemaCheck = await query(`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_name = 'wreck_revisions'
+        AND column_name = 'original_wreck_name'
+      `);
+
+      if (schemaCheck.rows.length === 0) {
+        console.log('\n⚠️  ERROR: Database schema does not support base-only import.');
+        console.log('Please run the migration: database/init/06-base-only-import.sql');
+        console.log('\nRun this command:');
+        console.log('  docker exec shipwrecks-db psql -U shipwrecks -d shipwrecks -f /docker-entrypoint-initdb.d/06-base-only-import.sql');
+        return false;
+      }
+    } catch (err) {
+      console.error('Error checking schema:', err.message);
+      return false;
+    }
+
+    // Count existing revisions
+    const revisionsResult = await query('SELECT COUNT(*) as count FROM wreck_revisions');
+    const revisionsCount = parseInt(revisionsResult.rows[0].count);
+    console.log(`  Found ${revisionsCount} revision(s) to preserve`);
+
+    // Delete all wrecks (revisions will become orphaned with SET NULL)
+    const deleteResult = await query('DELETE FROM wrecks');
+    console.log(`  ✓ Deleted ${deleteResult.rowCount} wreck(s)`);
+
+    // Count orphaned revisions
+    const orphanedResult = await query('SELECT COUNT(*) as count FROM wreck_revisions WHERE wreck_id IS NULL');
+    console.log(`  ✓ ${orphanedResult.rows[0].count} revision(s) now orphaned (will re-link after import)`);
+
+    return true;
   } else {
     console.log('Skipping base wreck clear');
     return false;
+  }
+}
+
+async function relinkOrphanedRevisions() {
+  console.log('\nRe-linking orphaned revisions...');
+
+  try {
+    const result = await query('SELECT relink_orphaned_revisions(TRUE, TRUE, 0.001) as count');
+    const relinkedCount = result.rows[0].count;
+    console.log(`  ✓ Re-linked ${relinkedCount} revision(s) to matching wrecks`);
+
+    // Count remaining orphans
+    const orphanedResult = await query('SELECT COUNT(*) as count FROM wreck_revisions WHERE wreck_id IS NULL');
+    const remainingOrphans = parseInt(orphanedResult.rows[0].count);
+
+    if (remainingOrphans > 0) {
+      console.log(`  ⚠️  ${remainingOrphans} revision(s) could not be re-linked (no matching wreck found)`);
+    }
+
+    return relinkedCount;
+  } catch (err) {
+    console.error('Error re-linking revisions:', err.message);
+    return 0;
   }
 }
 
@@ -196,19 +244,18 @@ async function main() {
 
   const mode = await askQuestion('Select mode (1, 2, or 3): ');
 
+  let baseOnlyMode = false;
+
   if (mode === '1') {
     await clearAllData();
   } else if (mode === '3') {
-    console.log('\n⚠️  ERROR: "base-only" mode is not yet supported.');
-    console.log('The database schema has ON DELETE CASCADE for revisions,');
-    console.log('which means deleting wrecks will also delete all revisions.');
-    console.log('\nTo implement this feature, the schema needs to be modified to:');
-    console.log('  - Make wreck_id nullable in wreck_revisions, OR');
-    console.log('  - Change ON DELETE CASCADE to ON DELETE SET NULL');
-    console.log('\nPlease use mode 1 (full-clean) or mode 2 (append) instead.\n');
-    rl.close();
-    await closePool();
-    process.exit(1);
+    const success = await clearBaseWrecksOnly();
+    if (!success) {
+      rl.close();
+      await closePool();
+      process.exit(1);
+    }
+    baseOnlyMode = true;
   } else {
     console.log('Append mode: Keeping existing data, will add new wrecks');
   }
@@ -219,6 +266,11 @@ async function main() {
   console.log('─────────────────────────────────────');
 
   const totalImported = await importFromPath(inputPath);
+
+  // Re-link orphaned revisions if using base-only mode
+  if (baseOnlyMode && totalImported > 0) {
+    await relinkOrphanedRevisions();
+  }
 
   console.log('\n═══════════════════════════════════════');
   console.log(`✓ Import complete: ${totalImported} wreck(s) imported`);
