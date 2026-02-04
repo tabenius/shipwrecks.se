@@ -3,32 +3,28 @@
  */
 
 import { readFileSync, writeFileSync } from 'fs';
-import { parseGPX } from '../server/gpx.js';
-import { parseExcel, mergeWreckData } from '../server/excel.js';
+import { parseGPX, parseExcel, mergeWreckData, generateCSV } from '../server/import.js';
 
 // Parse GPX file
 console.log('Parsing GPX file...');
 const gpxContent = readFileSync('./public/vrak4701.gpx', 'utf8');
 const gpxResult = parseGPX(gpxContent);
-console.log('  GPX wrecks:', gpxResult.length);
-console.log('  With depth:', gpxResult.filter(w => w.depth !== null).length);
+console.log('  GPX wrecks:', gpxResult.stats.total);
+console.log('  With depth:', gpxResult.stats.withDepth);
 
 // Parse Excel file
 console.log('\nParsing Excel file...');
 const excelResult = parseExcel('./public/vrakpositioner4701.xls');
-console.log('  Excel wrecks:', excelResult.wrecks.length);
+console.log('  Excel wrecks:', excelResult.stats.total);
 console.log('  With year:', excelResult.stats.withYear);
 
 // Merge data
 console.log('\nMerging data...');
-const merged = mergeWreckData(excelResult.wrecks, gpxResult, {
+const merged = mergeWreckData(excelResult.wrecks, gpxResult.wrecks, {
   coordinateTolerance: 0.0001 // ~10m tolerance
 });
 
 console.log('  Total merged:', merged.length);
-console.log('  From Excel only:', merged.filter(w => w.source === 'excel').length);
-console.log('  From GPX only:', merged.filter(w => w.source === 'gpx').length);
-console.log('  Merged (both sources):', merged.filter(w => w.source === 'merged').length);
 
 // Stats
 const withYear = merged.filter(w => w.yearStart !== null).length;
@@ -39,30 +35,13 @@ console.log('  With year:', withYear);
 console.log('  With depth:', withDepth);
 console.log('  With both:', withBoth);
 
-// Create CSV
+// Create CSV using the unified generator
 console.log('\nGenerating CSV...');
-const headers = ['name', 'latitude', 'longitude', 'year_start', 'year_end', 'depth_m', 'description', 'source'];
-const csvRows = [headers.join(',')];
-
-merged.forEach(w => {
-  const row = [
-    '"' + (w.name || '').replace(/"/g, '""') + '"',
-    w.latitude,
-    w.longitude,
-    w.yearStart || '',
-    w.yearEnd || '',
-    w.depth || '',
-    '"' + (w.description || '').replace(/"/g, '""') + '"',
-    w.source
-  ];
-  csvRows.push(row.join(','));
-});
-
-const csvContent = csvRows.join('\n');
+const csvContent = generateCSV(merged);
 writeFileSync('./public/wrecks_merged.csv', csvContent);
 console.log('\nSaved to: public/wrecks_merged.csv');
-console.log('Total rows:', csvRows.length - 1);
+console.log('Total rows:', merged.length);
 
 // Show sample
 console.log('\nSample rows:');
-csvRows.slice(0, 10).forEach(r => console.log(r));
+csvContent.split('\n').slice(0, 10).forEach(r => console.log(r));

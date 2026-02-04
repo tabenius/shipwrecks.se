@@ -1,10 +1,22 @@
 /**
  * Excel (XLS/XLSX) Parser for Shipwreck Data
  *
- * Parses Excel files containing wreck position data.
- * Handles both old XLS and modern XLSX formats.
+ * Re-exports from unified import module for backwards compatibility.
+ * @deprecated Use import.js directly for new code.
  */
 
+import { parseExcel, mergeWreckData } from './import.js';
+
+// Re-export from unified module
+export { parseExcel, mergeWreckData };
+
+export default {
+  parseExcel,
+  mergeWreckData
+};
+
+// Legacy code below kept for reference but not used
+/*
 import XLSX from 'xlsx';
 
 /**
@@ -237,3 +249,6 @@ export default {
   parseExcel,
   mergeWreckData
 };
+
+*/
+
