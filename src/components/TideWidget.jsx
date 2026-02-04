@@ -13,7 +13,7 @@ export function TideWidget({ tideData, isLoading, theme, t }) {
     return (
       <div>
         <h4 className={`font-semibold ${theme.text} mb-2`}>{t.tideInfo}</h4>
-        <p className={`${theme.textSecondary} text-sm`}>Loading tide data...</p>
+        <p className={`${theme.textSecondary} text-sm`}>{t.loadingTideData}</p>
       </div>
     );
   }
@@ -23,7 +23,7 @@ export function TideWidget({ tideData, isLoading, theme, t }) {
       <div>
         <h4 className={`font-semibold ${theme.text} mb-2`}>{t.tideInfo}</h4>
         <p className={`${theme.textSecondary} text-sm`}>
-          {tideData?.message || 'Tide data unavailable'}
+          {tideData?.message || t.tideUnavailable}
         </p>
       </div>
     );
@@ -41,7 +41,7 @@ export function TideWidget({ tideData, isLoading, theme, t }) {
         </div>
         {tideData.station && (
           <p className={`${theme.textSecondary} text-xs`}>
-            Station: {tideData.station.name} ({tideData.station.distance} km away)
+            {t.station}: {tideData.station.name} ({tideData.station.distance} {t.kmAway})
           </p>
         )}
       </div>
