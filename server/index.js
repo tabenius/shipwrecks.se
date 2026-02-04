@@ -1775,11 +1775,8 @@ const weatherRateLimiter = rateLimit({
     retryAfter: 60
   },
   standardHeaders: true,
-  legacyHeaders: false,
-  keyGenerator: (req) => {
-    // Use user ID if authenticated, otherwise IP address
-    return req.query.userId || req.ip;
-  }
+  legacyHeaders: false
+  // Uses default IP-based key generator
 });
 
 // Get weather for a wreck
