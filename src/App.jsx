@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, Upload as UploadIcon, LogIn, LogOut, Eye, Users, Lock, Trash2, MoreVertical, Settings, Printer, ChevronDown, ChevronUp } from 'lucide-react';
-import MDEditor from '@uiw/react-md-editor';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
 import logger from './utils/logger';
@@ -9,15 +8,23 @@ import translations from './i18n/translations';
 import { useAuth } from './hooks/useAuth';
 import { API_URL } from './utils/config';
 import { calculateDistance, formatDistance } from './utils/distance';
-import {
-  LoginModal,
-  NoteEditor,
-  WeatherWidget,
-  TideWidget,
-  HelpModal,
-  RoutePlanningPanel,
-  LoadRoutesModal
-} from './components';
+
+// Lazy load heavy components (code-splitting)
+const MDEditor = lazy(() => import('@uiw/react-md-editor'));
+const LoginModal = lazy(() => import('./components/LoginModal').then(m => ({ default: m.LoginModal })));
+const HelpModal = lazy(() => import('./components/HelpModal').then(m => ({ default: m.HelpModal })));
+const RoutePlanningPanel = lazy(() => import('./components/RoutePlanningPanel').then(m => ({ default: m.RoutePlanningPanel })));
+const LoadRoutesModal = lazy(() => import('./components/LoadRoutesModal').then(m => ({ default: m.LoadRoutesModal })));
+
+// These are lighter, load normally
+import { NoteEditor, WeatherWidget, TideWidget } from './components';
+
+// Loading fallback component
+const LoadingFallback = () => (
+  <div className="flex items-center justify-center p-4">
+    <div className="animate-pulse text-gray-500">Loading...</div>
+  </div>
+);
 
 const ShipwreckExplorer = () => {
   const [showSplash, setShowSplash] = useState(true);
@@ -2232,9 +2239,11 @@ const ShipwreckExplorer = () => {
                 ) : (
                   <div className={`${currentTheme.textSecondary} text-sm min-h-[2rem] p-2 border ${currentTheme.border} rounded-lg`}>
                     {selectedWreck.userNote ? (
-                      <div data-color-mode={theme === 'dark' || theme === 'solarizedDark' || theme === 'solarizedGruvbox' ? 'dark' : 'light'}>
-                        <MDEditor.Markdown source={selectedWreck.userNote} />
-                      </div>
+                      <Suspense fallback={<div className="animate-pulse">Loading...</div>}>
+                        <div data-color-mode={theme === 'dark' || theme === 'solarizedDark' || theme === 'solarizedGruvbox' ? 'dark' : 'light'}>
+                          <MDEditor.Markdown source={selectedWreck.userNote} />
+                        </div>
+                      </Suspense>
                     ) : (
                       t.noNotes
                     )}
@@ -2957,31 +2966,43 @@ const ShipwreckExplorer = () => {
         </div>
       )}
 
-      <HelpModal
-        isOpen={helpVisible}
-        onClose={() => setHelpVisible(false)}
-        theme={currentTheme}
-        t={t}
-      />
+      <Suspense fallback={<LoadingFallback />}>
+        {helpVisible && (
+          <HelpModal
+            isOpen={helpVisible}
+            onClose={() => setHelpVisible(false)}
+            theme={currentTheme}
+            t={t}
+          />
+        )}
+      </Suspense>
 
-      <LoginModal
-        isOpen={loginModalOpen}
-        onClose={() => { setLoginModalOpen(false); clearError(); }}
-        onLogin={login}
-        error={loginError}
-        isLoading={isLoggingIn}
-        theme={currentTheme}
-        t={t}
-      />
+      <Suspense fallback={<LoadingFallback />}>
+        {loginModalOpen && (
+          <LoginModal
+            isOpen={loginModalOpen}
+            onClose={() => { setLoginModalOpen(false); clearError(); }}
+            onLogin={login}
+            error={loginError}
+            isLoading={isLoggingIn}
+            theme={currentTheme}
+            t={t}
+          />
+        )}
+      </Suspense>
 
-      <LoadRoutesModal
-        isOpen={loadRouteModalOpen}
-        onClose={() => setLoadRouteModalOpen(false)}
-        routes={savedRoutes}
-        onLoadRoute={loadRoute}
-        theme={currentTheme}
-        t={t}
-      />
+      <Suspense fallback={<LoadingFallback />}>
+        {loadRouteModalOpen && (
+          <LoadRoutesModal
+            isOpen={loadRouteModalOpen}
+            onClose={() => setLoadRouteModalOpen(false)}
+            routes={savedRoutes}
+            onLoadRoute={loadRoute}
+            theme={currentTheme}
+            t={t}
+          />
+        )}
+      </Suspense>
 
       {csvImportModalOpen && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[2000]" onClick={() => { if (!csvModalJustOpened.current) setCsvImportModalOpen(false); }}>
@@ -3038,24 +3059,26 @@ const ShipwreckExplorer = () => {
 
           {/* Route Planning Panel */}
           {routePlanningMode && currentView === 'map' && (
-            <RoutePlanningPanel
-              routeName={routeName}
-              onRouteNameChange={setRouteName}
-              selectedWreckIds={selectedRouteWrecks}
-              wrecks={wrecks}
-              currentUser={currentUser}
-              loadingRoutes={loadingRoutes}
-              onClose={() => setRoutePlanningMode(false)}
-              onLoadRoutes={fetchSavedRoutes}
-              onRemoveWreck={removeWreckFromRoute}
-              onOptimize={optimizeRouteOrder}
-              onSave={saveRoute}
-              onExportGPX={exportRouteGPX}
-              onClear={clearRoute}
-              calculateTotalDistance={calculateTotalRouteDistance}
-              theme={currentTheme}
-              t={t}
-            />
+            <Suspense fallback={<LoadingFallback />}>
+              <RoutePlanningPanel
+                routeName={routeName}
+                onRouteNameChange={setRouteName}
+                selectedWreckIds={selectedRouteWrecks}
+                wrecks={wrecks}
+                currentUser={currentUser}
+                loadingRoutes={loadingRoutes}
+                onClose={() => setRoutePlanningMode(false)}
+                onLoadRoutes={fetchSavedRoutes}
+                onRemoveWreck={removeWreckFromRoute}
+                onOptimize={optimizeRouteOrder}
+                onSave={saveRoute}
+                onExportGPX={exportRouteGPX}
+                onClear={clearRoute}
+                calculateTotalDistance={calculateTotalRouteDistance}
+                theme={currentTheme}
+                t={t}
+              />
+            </Suspense>
           )}
         </div>
 
