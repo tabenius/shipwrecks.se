@@ -1,7 +1,7 @@
 // Route plans repository
 // Handles database operations for user-created dive routes
 
-import { query } from '../db.js';
+import { query } from '../database.js';
 
 /**
  * Create a new route plan

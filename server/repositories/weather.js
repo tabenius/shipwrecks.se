@@ -1,7 +1,7 @@
 // Weather cache repository
 // Handles database operations for cached weather data from SMHI API
 
-import { query } from '../db.js';
+import { query } from '../database.js';
 
 /**
  * Find cached weather data for a specific location
