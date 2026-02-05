@@ -29,6 +29,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "import": "node scripts/import.mjs",
+    "import:merge": "node scripts/merge-data.js",
     "create-user": "node scripts/create-user.mjs",
     "verify-password": "node scripts/verify-password.mjs",
     "migrate": "node scripts/migrate-to-postgres.mjs",
