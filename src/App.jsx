@@ -6,6 +6,7 @@ import logger from './utils/logger';
 import { validateImportData } from './utils/validation';
 import translations from './i18n/translations';
 import { useAuth } from './hooks/useAuth';
+import { useLocalStorage } from './hooks/useLocalStorage';
 import { API_URL } from './utils/config';
 import { calculateDistance, formatDistance } from './utils/distance';
 
@@ -33,7 +34,6 @@ const LoadingFallback = () => (
 
 const ShipwreckExplorer = () => {
   const [showSplash, setShowSplash] = useState(true);
-  const [currentView, setCurrentView] = useState(() => localStorage.getItem('currentView') || 'map');
   const [selectedWreck, setSelectedWreck] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [weatherData, setWeatherData] = useState(null);
@@ -44,17 +44,17 @@ const ShipwreckExplorer = () => {
   const [selectedRouteWrecks, setSelectedRouteWrecks] = useState([]);
   const [routeName, setRouteName] = useState('');
   const [savedRoutes, setSavedRoutes] = useState([]);
-  const [loadRouteModalOpen, setLoadRouteModalOpen] = useState(false);
   const [loadingRoutes, setLoadingRoutes] = useState(false);
-  const [showAddExternalImage, setShowAddExternalImage] = useState(false);
-  const [showAddDocLink, setShowAddDocLink] = useState(false);
   const [newExternalImage, setNewExternalImage] = useState({ url: '', title: '', source: '' });
   const [newDocLink, setNewDocLink] = useState({ url: '', title: '', type: 'article' });
   const [notesExpanded, setNotesExpanded] = useState(true);
-  const [filter, setFilter] = useState(() => localStorage.getItem('filter') || 'all');
-  const [theme, setTheme] = useState(() => {
-    const saved = localStorage.getItem('theme');
-    if (saved) return saved;
+
+  // Persisted state using localStorage
+  const [currentView, setCurrentView] = useLocalStorage('currentView', 'map');
+  const [filter, setFilter] = useLocalStorage('filter', 'all');
+  const [mapLayer, setMapLayer] = useLocalStorage('mapLayer', 'satellite');
+  const [language, setLanguage] = useLocalStorage('language', 'en');
+  const [theme, setTheme] = useLocalStorage('theme', () => {
     // Detect system theme preference
     if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
       return 'dark';
@@ -64,8 +64,23 @@ const ShipwreckExplorer = () => {
     }
     return 'solarizedLight';
   });
-  const [mapLayer, setMapLayer] = useState(() => localStorage.getItem('mapLayer') || 'satellite');
-  const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'en');
+
+  // Consolidated modal state: null | 'login' | 'help' | 'loadRoute' | 'csvImport' | 'externalImage' | 'docLink'
+  const [activeModal, setActiveModal] = useState(null);
+
+  // Derived modal states and setters (backward compatible)
+  const loginModalOpen = activeModal === 'login';
+  const setLoginModalOpen = (v) => setActiveModal(v ? 'login' : null);
+  const helpVisible = activeModal === 'help';
+  const setHelpVisible = (v) => setActiveModal(typeof v === 'function' ? (v(helpVisible) ? 'help' : null) : (v ? 'help' : null));
+  const loadRouteModalOpen = activeModal === 'loadRoute';
+  const setLoadRouteModalOpen = (v) => setActiveModal(v ? 'loadRoute' : null);
+  const csvImportModalOpen = activeModal === 'csvImport';
+  const setCsvImportModalOpen = (v) => setActiveModal(v ? 'csvImport' : null);
+  const showAddExternalImage = activeModal === 'externalImage';
+  const setShowAddExternalImage = (v) => setActiveModal(v ? 'externalImage' : null);
+  const showAddDocLink = activeModal === 'docLink';
+  const setShowAddDocLink = (v) => setActiveModal(v ? 'docLink' : null);
 
   // Translations
   // Get translations for current language
@@ -76,27 +91,6 @@ const ShipwreckExplorer = () => {
     const timer = setTimeout(() => setShowSplash(false), 2000);
     return () => clearTimeout(timer);
   }, []);
-
-  // Persist theme and mapLayer to localStorage
-  useEffect(() => {
-    localStorage.setItem('theme', theme);
-  }, [theme]);
-
-  useEffect(() => {
-    localStorage.setItem('mapLayer', mapLayer);
-  }, [mapLayer]);
-
-  useEffect(() => {
-    localStorage.setItem('filter', filter);
-  }, [filter]);
-
-  useEffect(() => {
-    localStorage.setItem('currentView', currentView);
-  }, [currentView]);
-
-  useEffect(() => {
-    localStorage.setItem('language', language);
-  }, [language]);
 
   // Fetch weather and tide data when wreck is selected
   useEffect(() => {
@@ -159,7 +153,6 @@ const ShipwreckExplorer = () => {
   const [locationWatchId, setLocationWatchId] = useState(null);
   const [gpsEnabledOnLoad] = useState(() => localStorage.getItem('gpsEnabled') === 'true');
   const [layerChooserVisible, setLayerChooserVisible] = useState(false);
-  const [helpVisible, setHelpVisible] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [desktopMoreOpen, setDesktopMoreOpen] = useState(false);
@@ -167,9 +160,7 @@ const ShipwreckExplorer = () => {
 
   // Authentication state from custom hook
   const { currentUser, loginError, isLoggingIn, login, logout, clearError } = useAuth();
-  const [loginModalOpen, setLoginModalOpen] = useState(false);
 
-  const [csvImportModalOpen, setCsvImportModalOpen] = useState(false);
   const [csvImportMode, setCsvImportMode] = useState('append');
   const csvModalJustOpened = React.useRef(false);
   const searchInputRef = React.useRef(null);
