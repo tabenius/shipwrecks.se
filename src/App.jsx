@@ -8,6 +8,7 @@ import translations from './i18n/translations';
 import { useAuth } from './hooks/useAuth';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useGeolocation } from './hooks/useGeolocation';
+import { WreckProvider } from './contexts/WreckContext';
 import { API_URL } from './utils/config';
 import { calculateDistance, formatDistance } from './utils/distance';
 
@@ -45,9 +46,6 @@ const ShipwreckExplorer = () => {
   const [routeName, setRouteName] = useState('');
   const [savedRoutes, setSavedRoutes] = useState([]);
   const [loadingRoutes, setLoadingRoutes] = useState(false);
-  const [newExternalImage, setNewExternalImage] = useState({ url: '', title: '', source: '' });
-  const [newDocLink, setNewDocLink] = useState({ url: '', title: '', type: 'article' });
-  const [notesExpanded, setNotesExpanded] = useState(true);
 
   // Persisted state using localStorage
   const [currentView, setCurrentView] = useLocalStorage('currentView', 'map');
@@ -142,10 +140,6 @@ const ShipwreckExplorer = () => {
     fetchTide();
   }, [selectedWreck]);
 
-  const [editingNote, setEditingNote] = useState(false);
-  const [editingField, setEditingField] = useState(null);
-  const [editValues, setEditValues] = useState({});
-  const [copiedCoords, setCopiedCoords] = useState(false);
   const [leafletLoaded, setLeafletLoaded] = useState(false);
   const [layerChooserVisible, setLayerChooserVisible] = useState(false);
 
@@ -1394,6 +1388,7 @@ const ShipwreckExplorer = () => {
   }
 
   return (
+    <WreckProvider>
     <div className={`h-screen flex flex-col ${currentTheme.bg}`}>
       <header className={`${currentTheme.cardBg} border-b ${currentTheme.border} p-4 flex-shrink-0`}>
         <div className="flex justify-between items-center mb-3">
@@ -1988,29 +1983,15 @@ const ShipwreckExplorer = () => {
               setWrecks={setWrecks}
               setSelectedWreck={setSelectedWreck}
               setSidebarOpen={setSidebarOpen}
-              editingField={editingField}
-              setEditingField={setEditingField}
-              editValues={editValues}
-              setEditValues={setEditValues}
-              editingNote={editingNote}
-              setEditingNote={setEditingNote}
-              notesExpanded={notesExpanded}
-              setNotesExpanded={setNotesExpanded}
               weatherData={weatherData}
               weatherLoading={weatherLoading}
               tideData={tideData}
               tideLoading={tideLoading}
               userLocation={userLocation}
-              copiedCoords={copiedCoords}
-              setCopiedCoords={setCopiedCoords}
               showAddExternalImage={showAddExternalImage}
               setShowAddExternalImage={setShowAddExternalImage}
-              newExternalImage={newExternalImage}
-              setNewExternalImage={setNewExternalImage}
               showAddDocLink={showAddDocLink}
               setShowAddDocLink={setShowAddDocLink}
-              newDocLink={newDocLink}
-              setNewDocLink={setNewDocLink}
               toggleStarred={toggleStarred}
               formatYear={formatYear}
               formatDepth={formatDepth}
@@ -2029,6 +2010,7 @@ const ShipwreckExplorer = () => {
         )}
       </div>
     </div>
+    </WreckProvider>
   );
 };
 

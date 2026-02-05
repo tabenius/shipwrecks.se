@@ -4,6 +4,7 @@ import { WeatherWidget } from './WeatherWidget';
 import { TideWidget } from './TideWidget';
 import { NoteEditor } from './NoteEditor';
 import { calculateDistance, formatDistance } from '../utils/distance';
+import { useWreck } from '../contexts/WreckContext';
 
 // Lazy load MDEditor
 const MDEditor = lazy(() => import('@uiw/react-md-editor'));
@@ -19,29 +20,15 @@ export function Sidebar({
   setWrecks,
   setSelectedWreck,
   setSidebarOpen,
-  editingField,
-  setEditingField,
-  editValues,
-  setEditValues,
-  editingNote,
-  setEditingNote,
-  notesExpanded,
-  setNotesExpanded,
   weatherData,
   weatherLoading,
   tideData,
   tideLoading,
   userLocation,
-  copiedCoords,
-  setCopiedCoords,
   showAddExternalImage,
   setShowAddExternalImage,
-  newExternalImage,
-  setNewExternalImage,
   showAddDocLink,
   setShowAddDocLink,
-  newDocLink,
-  setNewDocLink,
   // Functions
   toggleStarred,
   formatYear,
@@ -57,14 +44,19 @@ export function Sidebar({
   updateNoteVisibility,
   themeMode
 }) {
-  const startEditing = (field, value) => {
-    setEditingField(field);
-    setEditValues({ ...editValues, [field]: value ?? '' });
-  };
-
-  const cancelEditing = () => {
-    setEditingField(null);
-  };
+  // Get editing state from context
+  const {
+    editingField, setEditingField,
+    editValues, setEditValues,
+    editingNote, setEditingNote,
+    notesExpanded, setNotesExpanded,
+    copiedCoords,
+    newExternalImage, setNewExternalImage,
+    newDocLink, setNewDocLink,
+    startEditing,
+    cancelEditing,
+    copyCoordinates
+  } = useWreck();
 
   const saveField = (field) => {
     if (selectedWreck) {
@@ -83,15 +75,6 @@ export function Sidebar({
       setWrecks(updatedWrecks);
       setSelectedWreck({ ...selectedWreck, [field]: value });
       setEditingField(null);
-    }
-  };
-
-  const copyCoordinates = () => {
-    if (selectedWreck) {
-      const coords = `${selectedWreck.latitude}, ${selectedWreck.longitude}`;
-      navigator.clipboard.writeText(coords);
-      setCopiedCoords(true);
-      setTimeout(() => setCopiedCoords(false), 2000);
     }
   };
 
@@ -342,7 +325,7 @@ export function Sidebar({
                   </button>
                 )}
                 <button
-                  onClick={copyCoordinates}
+                  onClick={() => copyCoordinates(selectedWreck)}
                   className={`flex items-center space-x-1 px-2 py-1 rounded text-xs ${theme.buttonSecondary}`}
                 >
                   <Copy className="w-3 h-3" />
