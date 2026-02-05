@@ -59,18 +59,18 @@ function askQuestion(question) {
 }
 
 /**
- * Generate a unique ID for a wreck based on its name
+ * Generate a unique ID for a wreck based on its coordinates
  */
 function generateWreckId(wreck) {
   const hash = crypto.createHash('md5')
-    .update(wreck.name)
+    .update(`${wreck.latitude}-${wreck.longitude}`)
     .digest('hex')
     .substring(0, 12);
   return `wreck-${hash}`;
 }
 
 /**
- * Insert wrecks in batches, skipping duplicates by name
+ * Insert wrecks in batches, skipping duplicates by coordinates
  */
 async function insertWrecks(wrecks, batchSize = 100) {
   let inserted = 0;
@@ -82,8 +82,11 @@ async function insertWrecks(wrecks, batchSize = 100) {
 
     for (const wreck of batch) {
       try {
-        // Check if wreck already exists by name
-        const existing = await query('SELECT id FROM wrecks WHERE name = $1', [wreck.name]);
+        // Check if wreck already exists by coordinates (with small tolerance)
+        const existing = await query(
+          'SELECT id FROM wrecks WHERE ABS(latitude - $1) < 0.00001 AND ABS(longitude - $2) < 0.00001',
+          [wreck.latitude, wreck.longitude]
+        );
         if (existing.rows.length > 0) {
           skipped++;
           continue;
@@ -183,7 +186,7 @@ async function main() {
           const deleted = await clearWrecks();
           success(`Deleted ${deleted} existing wrecks`);
         } else {
-          info('Keeping existing wrecks, will skip duplicates by name');
+          info('Keeping existing wrecks, will skip duplicates by coordinates');
         }
       }
     }
@@ -198,7 +201,7 @@ async function main() {
     log(`  Valid coords:  ${validWrecks.length}`);
     success(`  Inserted:      ${inserted}`);
     if (skipped > 0) {
-      log(`  Skipped:       ${skipped} (already exist by name)`, 'yellow');
+      log(`  Skipped:       ${skipped} (already exist by coordinates)`, 'yellow');
     }
     if (insertErrors > 0) {
       log(`  Errors:        ${insertErrors}`, 'red');
