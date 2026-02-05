@@ -6,10 +6,11 @@
  * Usage:
  *   npm run import:db                    # Import from default file (public/wrecks_merged.csv)
  *   npm run import:db -- <csv-file>      # Import from specific file
- *   npm run import:db -- --clear         # Clear existing wrecks before import
+ *   npm run import:db -- --yes           # Skip confirmation prompts
  */
 
 import { readFileSync } from 'fs';
+import { createInterface } from 'readline';
 import { parseCSV } from '../server/import.js';
 import { query, closePool } from '../server/database.js';
 import crypto from 'crypto';
@@ -41,18 +42,35 @@ function info(message) {
 }
 
 /**
- * Generate a unique ID for a wreck based on its properties
+ * Prompt user for yes/no confirmation
+ */
+function askQuestion(question) {
+  const rl = createInterface({
+    input: process.stdin,
+    output: process.stdout
+  });
+
+  return new Promise((resolve) => {
+    rl.question(question, (answer) => {
+      rl.close();
+      resolve(answer.toLowerCase().trim());
+    });
+  });
+}
+
+/**
+ * Generate a unique ID for a wreck based on its name
  */
 function generateWreckId(wreck) {
   const hash = crypto.createHash('md5')
-    .update(`${wreck.name}-${wreck.latitude}-${wreck.longitude}`)
+    .update(wreck.name)
     .digest('hex')
     .substring(0, 12);
   return `wreck-${hash}`;
 }
 
 /**
- * Insert wrecks in batches to avoid overwhelming the database
+ * Insert wrecks in batches, skipping duplicates by name
  */
 async function insertWrecks(wrecks, batchSize = 100) {
   let inserted = 0;
@@ -64,14 +82,14 @@ async function insertWrecks(wrecks, batchSize = 100) {
 
     for (const wreck of batch) {
       try {
-        const id = generateWreckId(wreck);
-
-        // Check if wreck already exists
-        const existing = await query('SELECT id FROM wrecks WHERE id = $1', [id]);
+        // Check if wreck already exists by name
+        const existing = await query('SELECT id FROM wrecks WHERE name = $1', [wreck.name]);
         if (existing.rows.length > 0) {
           skipped++;
           continue;
         }
+
+        const id = generateWreckId(wreck);
 
         await query(
           `INSERT INTO wrecks (id, name, latitude, longitude, year_start, year_end, depth, description, visibility)
@@ -119,12 +137,12 @@ async function main() {
 
   const args = process.argv.slice(2);
   let csvFile = './public/wrecks_merged.csv';
-  let shouldClear = false;
+  let skipPrompts = false;
 
   // Parse arguments
   for (const arg of args) {
-    if (arg === '--clear') {
-      shouldClear = true;
+    if (arg === '--yes' || arg === '-y') {
+      skipPrompts = true;
     } else if (!arg.startsWith('--')) {
       csvFile = arg;
     }
@@ -151,11 +169,23 @@ async function main() {
 
     info(`Valid wrecks with coordinates: ${validWrecks.length}`);
 
-    // Clear existing data if requested
-    if (shouldClear) {
-      info('Clearing existing wrecks...');
-      const deleted = await clearWrecks();
-      info(`Deleted ${deleted} existing wrecks`);
+    // Check current database count
+    const countResult = await query('SELECT COUNT(*) FROM wrecks');
+    const currentCount = parseInt(countResult.rows[0].count);
+
+    if (currentCount > 0) {
+      info(`\nDatabase currently has ${currentCount} wrecks.`);
+
+      if (!skipPrompts) {
+        const answer = await askQuestion(`Clear existing wrecks before import? (y/N): `);
+        if (answer === 'y' || answer === 'yes') {
+          info('Clearing existing wrecks...');
+          const deleted = await clearWrecks();
+          success(`Deleted ${deleted} existing wrecks`);
+        } else {
+          info('Keeping existing wrecks, will skip duplicates by name');
+        }
+      }
     }
 
     // Insert wrecks
@@ -168,15 +198,15 @@ async function main() {
     log(`  Valid coords:  ${validWrecks.length}`);
     success(`  Inserted:      ${inserted}`);
     if (skipped > 0) {
-      log(`  Skipped:       ${skipped} (already exist)`, 'yellow');
+      log(`  Skipped:       ${skipped} (already exist by name)`, 'yellow');
     }
     if (insertErrors > 0) {
       log(`  Errors:        ${insertErrors}`, 'red');
     }
 
     // Get final count
-    const countResult = await query('SELECT COUNT(*) FROM wrecks');
-    log(`\n  Total in DB:   ${countResult.rows[0].count}`);
+    const finalCount = await query('SELECT COUNT(*) FROM wrecks');
+    log(`\n  Total in DB:   ${finalCount.rows[0].count}`);
 
     success('\nImport complete!\n');
 
