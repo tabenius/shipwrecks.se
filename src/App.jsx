@@ -8,6 +8,7 @@ import translations from './i18n/translations';
 import { useAuth } from './hooks/useAuth';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useGeolocation } from './hooks/useGeolocation';
+import { useRoutePlanning } from './hooks/useRoutePlanning';
 import { WreckProvider } from './contexts/WreckContext';
 import { API_URL } from './utils/config';
 import { calculateDistance, formatDistance } from './utils/distance';
@@ -41,11 +42,6 @@ const ShipwreckExplorer = () => {
   const [tideData, setTideData] = useState(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [tideLoading, setTideLoading] = useState(false);
-  const [routePlanningMode, setRoutePlanningMode] = useState(false);
-  const [selectedRouteWrecks, setSelectedRouteWrecks] = useState([]);
-  const [routeName, setRouteName] = useState('');
-  const [savedRoutes, setSavedRoutes] = useState([]);
-  const [loadingRoutes, setLoadingRoutes] = useState(false);
 
   // Persisted state using localStorage
   const [currentView, setCurrentView] = useLocalStorage('currentView', 'map');
@@ -302,6 +298,18 @@ const ShipwreckExplorer = () => {
   const [wrecksLoading, setWrecksLoading] = useState(true);
   const [wrecksError, setWrecksError] = useState(null);
 
+  // Route planning from custom hook
+  const {
+    routePlanningMode, setRoutePlanningMode,
+    selectedRouteWrecks, setSelectedRouteWrecks,
+    routeName, setRouteName,
+    savedRoutes, loadingRoutes,
+    calculateTotalRouteDistance, optimizeRouteOrder,
+    addWreckToRoute, removeWreckFromRoute,
+    clearRoute, saveRoute, fetchSavedRoutes,
+    loadRoute, exportRouteGPX
+  } = useRoutePlanning({ wrecks, currentUser, setLoadRouteModalOpen });
+
   // Fetch wrecks from server on mount
   useEffect(() => {
     const fetchWrecks = async () => {
@@ -498,182 +506,6 @@ const ShipwreckExplorer = () => {
       return { level: t.deep, color: 'orange', icon: '⚠️⚠️', bgColor: 'bg-orange-100', textColor: 'text-orange-800' };
     } else {
       return { level: t.technical, color: 'red', icon: '⛔', bgColor: 'bg-red-100', textColor: 'text-red-800' };
-    }
-  };
-
-  // Route planning functions
-  const calculateDistance = (lat1, lon1, lat2, lon2) => {
-    const toRad = (deg) => deg * Math.PI / 180;
-    const R = 6371; // Earth radius in km
-    const dLat = toRad(lat2 - lat1);
-    const dLon = toRad(lon2 - lon1);
-    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-              Math.sin(dLon/2) * Math.sin(dLon/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-    return R * c;
-  };
-
-  const calculateTotalRouteDistance = (wreckIds) => {
-    if (wreckIds.length < 2) return 0;
-
-    let total = 0;
-    for (let i = 0; i < wreckIds.length - 1; i++) {
-      const w1 = wrecks.find(w => w.id === wreckIds[i]);
-      const w2 = wrecks.find(w => w.id === wreckIds[i + 1]);
-      if (w1 && w2) {
-        total += calculateDistance(w1.latitude, w1.longitude, w2.latitude, w2.longitude);
-      }
-    }
-    return Math.round(total * 100) / 100;
-  };
-
-  const optimizeRouteOrder = () => {
-    if (selectedRouteWrecks.length < 2) return;
-
-    // Nearest neighbor algorithm
-    const unvisited = [...selectedRouteWrecks];
-    const optimized = [unvisited.shift()]; // Start with first wreck
-
-    while (unvisited.length > 0) {
-      const current = wrecks.find(w => w.id === optimized[optimized.length - 1]);
-      let nearestIdx = 0;
-      let nearestDist = Infinity;
-
-      unvisited.forEach((wreckId, idx) => {
-        const candidate = wrecks.find(w => w.id === wreckId);
-        if (current && candidate) {
-          const dist = calculateDistance(
-            current.latitude, current.longitude,
-            candidate.latitude, candidate.longitude
-          );
-          if (dist < nearestDist) {
-            nearestDist = dist;
-            nearestIdx = idx;
-          }
-        }
-      });
-
-      optimized.push(unvisited.splice(nearestIdx, 1)[0]);
-    }
-
-    setSelectedRouteWrecks(optimized);
-  };
-
-  const addWreckToRoute = (wreckId) => {
-    if (!selectedRouteWrecks.includes(wreckId)) {
-      setSelectedRouteWrecks([...selectedRouteWrecks, wreckId]);
-    }
-  };
-
-  const removeWreckFromRoute = (wreckId) => {
-    setSelectedRouteWrecks(selectedRouteWrecks.filter(id => id !== wreckId));
-  };
-
-  const clearRoute = () => {
-    setSelectedRouteWrecks([]);
-    setRouteName('');
-  };
-
-  const saveRoute = async () => {
-    if (!routeName.trim()) {
-      alert('Please enter a route name');
-      return;
-    }
-    if (selectedRouteWrecks.length === 0) {
-      alert('Please add at least one wreck to the route');
-      return;
-    }
-
-    try {
-      const response = await fetch(`${API_URL}/api/routes`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: routeName,
-          wreckIds: selectedRouteWrecks,
-          userId: currentUser?.id || 'guest'
-        })
-      });
-
-      if (response.ok) {
-        alert(t.routeSaved);
-        clearRoute();
-        setRoutePlanningMode(false);
-      } else {
-        alert('Failed to save route');
-      }
-    } catch (error) {
-      console.error('Save route error:', error);
-      alert('Failed to save route');
-    }
-  };
-
-  const fetchSavedRoutes = async () => {
-    if (!currentUser) {
-      alert('Please log in to view saved routes');
-      return;
-    }
-
-    setLoadingRoutes(true);
-    try {
-      const response = await fetch(`${API_URL}/api/routes/user/${currentUser.id}`);
-      if (response.ok) {
-        const data = await response.json();
-        setSavedRoutes(data.routes || []);
-        setLoadRouteModalOpen(true);
-      } else {
-        alert('Failed to load saved routes');
-      }
-    } catch (error) {
-      console.error('Fetch routes error:', error);
-      alert('Failed to load saved routes');
-    } finally {
-      setLoadingRoutes(false);
-    }
-  };
-
-  const loadRoute = (route) => {
-    setRouteName(route.name);
-    setSelectedRouteWrecks(route.wreck_ids || []);
-    setLoadRouteModalOpen(false);
-  };
-
-  const exportRouteGPX = async () => {
-    if (selectedRouteWrecks.length === 0) {
-      alert('Please add at least one wreck to the route');
-      return;
-    }
-
-    try {
-      const routeWrecks = selectedRouteWrecks.map(id => wrecks.find(w => w.id === id)).filter(w => w);
-
-      const response = await fetch(`${API_URL}/api/export/gpx`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          wrecks: routeWrecks,
-          name: routeName || 'My Dive Route',
-          description: `Route with ${routeWrecks.length} waypoints`
-        })
-      });
-
-      if (response.ok) {
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${routeName || 'route'}.gpx`;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
-      } else {
-        alert('Failed to export route');
-      }
-    } catch (error) {
-      console.error('Export route error:', error);
-      alert('Failed to export route');
     }
   };
 
