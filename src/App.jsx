@@ -7,11 +7,11 @@ import { validateImportData } from './utils/validation';
 import translations from './i18n/translations';
 import { useAuth } from './hooks/useAuth';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { useGeolocation } from './hooks/useGeolocation';
 import { API_URL } from './utils/config';
 import { calculateDistance, formatDistance } from './utils/distance';
 
 // Lazy load heavy components (code-splitting)
-const MDEditor = lazy(() => import('@uiw/react-md-editor'));
 const LoginModal = lazy(() => import('./components/LoginModal').then(m => ({ default: m.LoginModal })));
 const HelpModal = lazy(() => import('./components/HelpModal').then(m => ({ default: m.HelpModal })));
 const RoutePlanningPanel = lazy(() => import('./components/RoutePlanningPanel').then(m => ({ default: m.RoutePlanningPanel })));
@@ -147,12 +147,11 @@ const ShipwreckExplorer = () => {
   const [editValues, setEditValues] = useState({});
   const [copiedCoords, setCopiedCoords] = useState(false);
   const [leafletLoaded, setLeafletLoaded] = useState(false);
-  const [userLocation, setUserLocation] = useState(null);
-  const [trackingLocation, setTrackingLocation] = useState(false);
-  const [locationError, setLocationError] = useState(null);
-  const [locationWatchId, setLocationWatchId] = useState(null);
-  const [gpsEnabledOnLoad] = useState(() => localStorage.getItem('gpsEnabled') === 'true');
   const [layerChooserVisible, setLayerChooserVisible] = useState(false);
+
+  // Geolocation from custom hook
+  const gpsEnabledOnLoad = localStorage.getItem('gpsEnabled') === 'true';
+  const { userLocation, trackingLocation, locationError, toggleLocation } = useGeolocation({ enableOnLoad: gpsEnabledOnLoad });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [desktopMoreOpen, setDesktopMoreOpen] = useState(false);
@@ -890,73 +889,6 @@ const ShipwreckExplorer = () => {
       // Note: wreck data is no longer persisted to localStorage
     }
   };
-
-  // GPS Functions
-  const startLocationTracking = () => {
-    if (!navigator.geolocation) {
-      setLocationError('GPS not supported by browser');
-      return;
-    }
-
-    const watchId = navigator.geolocation.watchPosition(
-      (position) => {
-        const { latitude, longitude, accuracy } = position.coords;
-        setUserLocation({ latitude, longitude, accuracy });
-        setLocationError(null);
-        setTrackingLocation(true);
-      },
-      (error) => {
-        let errorMessage = 'Unknown GPS error';
-        switch (error.code) {
-          case error.PERMISSION_DENIED:
-            errorMessage = 'Location access denied';
-            break;
-          case error.POSITION_UNAVAILABLE:
-            errorMessage = 'Location unavailable';
-            break;
-          case error.TIMEOUT:
-            errorMessage = 'Location request timeout';
-            break;
-        }
-        setLocationError(errorMessage);
-        setTrackingLocation(false);
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 5000
-      }
-    );
-
-    setLocationWatchId(watchId);
-  };
-
-  const stopLocationTracking = () => {
-    if (locationWatchId) {
-      navigator.geolocation.clearWatch(locationWatchId);
-      setLocationWatchId(null);
-    }
-    setUserLocation(null);
-    setTrackingLocation(false);
-    setLocationError(null);
-  };
-
-  const toggleLocation = () => {
-    if (trackingLocation) {
-      stopLocationTracking();
-      localStorage.setItem('gpsEnabled', 'false');
-    } else {
-      startLocationTracking();
-      localStorage.setItem('gpsEnabled', 'true');
-    }
-  };
-
-  // Start GPS tracking on load if it was previously enabled
-  useEffect(() => {
-    if (gpsEnabledOnLoad) {
-      startLocationTracking();
-    }
-  }, []);
 
   // Use imported calculateDistance and formatDistance from utils/distance.js
 

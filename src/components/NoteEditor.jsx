@@ -1,5 +1,13 @@
-import React, { useState } from 'react';
-import MDEditor from '@uiw/react-md-editor';
+import React, { useState, lazy, Suspense } from 'react';
+
+// Lazy load MDEditor (1MB+ chunk) - only loads when NoteEditor is actually rendered
+const MDEditor = lazy(() => import('@uiw/react-md-editor'));
+
+const EditorLoading = () => (
+  <div className="h-[300px] flex items-center justify-center bg-gray-100 dark:bg-gray-800 rounded">
+    <div className="animate-pulse text-gray-500">Loading editor...</div>
+  </div>
+);
 
 /**
  * Markdown note editor component
@@ -17,14 +25,16 @@ export const NoteEditor = React.memo(({ initialValue, onSave, onCancel, colorMod
   return (
     <div className="space-y-2">
       <div data-color-mode={colorMode}>
-        <MDEditor
-          value={localNoteText}
-          onChange={(value) => setLocalNoteText(value || '')}
-          preview="edit"
-          height={300}
-          visibleDragbar={false}
-          extraCommands={[]}
-        />
+        <Suspense fallback={<EditorLoading />}>
+          <MDEditor
+            value={localNoteText}
+            onChange={(value) => setLocalNoteText(value || '')}
+            preview="edit"
+            height={300}
+            visibleDragbar={false}
+            extraCommands={[]}
+          />
+        </Suspense>
       </div>
       <div className="flex space-x-2">
         <button
