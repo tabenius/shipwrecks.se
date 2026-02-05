@@ -17,6 +17,7 @@ import { calculateDistance, formatDistance } from './utils/distance';
 const LoginModal = lazy(() => import('./components/LoginModal').then(m => ({ default: m.LoginModal })));
 const HelpModal = lazy(() => import('./components/HelpModal').then(m => ({ default: m.HelpModal })));
 const RoutePlanningPanel = lazy(() => import('./components/RoutePlanningPanel').then(m => ({ default: m.RoutePlanningPanel })));
+const QuickActionsPanel = lazy(() => import('./components/QuickActionsPanel').then(m => ({ default: m.QuickActionsPanel })));
 const LoadRoutesModal = lazy(() => import('./components/LoadRoutesModal').then(m => ({ default: m.LoadRoutesModal })));
 
 // Lazy load view components
@@ -26,6 +27,7 @@ const SidebarComponent = lazy(() => import('./components/Sidebar').then(m => ({ 
 
 // These are lighter, load normally
 import { NoteEditor, WeatherWidget, TideWidget } from './components';
+import { YearRangeFilter } from './components/YearRangeFilter';
 
 // Loading fallback component
 const LoadingFallback = () => (
@@ -46,6 +48,7 @@ const ShipwreckExplorer = () => {
   // Persisted state using localStorage
   const [currentView, setCurrentView] = useLocalStorage('currentView', 'map');
   const [filter, setFilter] = useLocalStorage('filter', 'all');
+  const [yearRange, setYearRange] = useLocalStorage('yearRange', [1600, new Date().getFullYear()]);
   const [mapLayer, setMapLayer] = useLocalStorage('mapLayer', 'satellite');
   const [language, setLanguage] = useLocalStorage('language', 'en');
   const [theme, setTheme] = useLocalStorage('theme', () => {
@@ -349,6 +352,12 @@ const ShipwreckExplorer = () => {
     if (filter === 'withNotes' && (!wreck.userNote || wreck.userNote.trim() === '')) return false;
     if (filter === 'withoutNotes' && wreck.userNote && wreck.userNote.trim() !== '') return false;
     if (filter === 'starred' && !wreck.starred) return false;
+
+    // Apply year range filter
+    const wreckYear = wreck.yearStart || wreck.year;
+    if (wreckYear && yearRange) {
+      if (wreckYear < yearRange[0] || wreckYear > yearRange[1]) return false;
+    }
     
     // Apply search query
     if (searchQuery && searchQuery.trim() !== '') {
@@ -1240,6 +1249,29 @@ const ShipwreckExplorer = () => {
               <option value="withoutNotes">{t.withoutNotes}</option>
             </select>
 
+            {/* Year range filter - compact inline version */}
+            <div className="flex items-center space-x-2">
+              <input
+                type="number"
+                min="1600"
+                max={new Date().getFullYear()}
+                value={yearRange[0]}
+                onChange={(e) => setYearRange([parseInt(e.target.value) || 1600, yearRange[1]])}
+                className={`w-16 px-1 py-1 rounded border text-xs text-center ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text}`}
+                title={t.yearFrom || 'Year from'}
+              />
+              <span className={`text-xs ${currentTheme.textSecondary}`}>-</span>
+              <input
+                type="number"
+                min="1600"
+                max={new Date().getFullYear()}
+                value={yearRange[1]}
+                onChange={(e) => setYearRange([yearRange[0], parseInt(e.target.value) || new Date().getFullYear()])}
+                className={`w-16 px-1 py-1 rounded border text-xs text-center ${currentTheme.border} ${currentTheme.cardBg} ${currentTheme.text}`}
+                title={t.yearTo || 'Year to'}
+              />
+            </div>
+
             {/* Map/List toggle */}
             <div className="flex border rounded-lg overflow-hidden">
               <button
@@ -1761,6 +1793,7 @@ const ShipwreckExplorer = () => {
                 theme={currentTheme}
                 t={t}
                 formatYear={formatYear}
+                formatDepth={formatDepth}
                 handleWreckClick={handleWreckClick}
                 routePlanningMode={routePlanningMode}
                 selectedRouteWrecks={selectedRouteWrecks}
@@ -1776,6 +1809,7 @@ const ShipwreckExplorer = () => {
                 t={t}
                 formatYear={formatYear}
                 formatDepth={formatDepth}
+                userLocation={userLocation}
               />
             )}
           </Suspense>
@@ -1840,6 +1874,24 @@ const ShipwreckExplorer = () => {
             />
           </Suspense>
         )}
+
+        {/* Quick Actions Floating Panel */}
+        <Suspense fallback={null}>
+          <QuickActionsPanel
+            theme={currentTheme}
+            t={t}
+            onToggleLocation={toggleLocation}
+            trackingLocation={trackingLocation}
+            onToggleRoutePlanning={() => setRoutePlanningMode(prev => !prev)}
+            routePlanningMode={routePlanningMode}
+            onShowFavorites={() => setSearchQuery('starred:true')}
+            onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : theme === 'light' ? 'dark' : 'light')}
+            isDarkMode={theme === 'dark' || theme === 'solarizedDark' || theme === 'solarizedGruvbox'}
+            onExport={exportGPX}
+            onImport={() => setCsvImportModalOpen(true)}
+            onShowHelp={() => setActiveModal('help')}
+          />
+        </Suspense>
       </div>
     </div>
     </WreckProvider>

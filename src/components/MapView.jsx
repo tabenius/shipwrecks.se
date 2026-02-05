@@ -1,6 +1,30 @@
-import React, { useEffect, useRef } from 'react';
-import { Map, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Map, X, Anchor, Waves } from 'lucide-react';
 import { calculateDistance, formatDistance } from '../utils/distance';
+
+/**
+ * Get marker color based on depth (dive certification levels)
+ */
+function getDepthColor(depth) {
+  if (!depth || depth === '' || depth === null || depth === undefined) {
+    return '#6b7280'; // gray for unknown depth
+  }
+  const d = parseFloat(depth);
+  if (isNaN(d)) return '#6b7280';
+
+  if (d < 18) return '#22c55e';      // green - Open Water
+  if (d < 30) return '#eab308';      // yellow - Advanced
+  if (d < 40) return '#f97316';      // orange - Deep
+  return '#ef4444';                   // red - Technical
+}
+
+/**
+ * Create marker icon with depth-based coloring
+ */
+function createDepthIcon(depth) {
+  const color = getDepthColor(depth);
+  return `<div style="background-color: ${color}; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid white; box-shadow: 0 1px 4px rgba(0,0,0,0.4);"></div>`;
+}
 
 /**
  * MapView component for displaying wrecks on an interactive map
@@ -18,6 +42,7 @@ export function MapView({
   theme,
   t,
   formatYear,
+  formatDepth,
   handleWreckClick,
   routePlanningMode,
   selectedRouteWrecks,
@@ -33,6 +58,10 @@ export function MapView({
   const userMarkerRef = useRef(null);
   const accuracyCircleRef = useRef(null);
   const routePolylineRef = useRef(null);
+
+  // Hover preview state
+  const [hoveredWreck, setHoveredWreck] = useState(null);
+  const hoverTimeoutRef = useRef(null);
 
   // Initialize map
   useEffect(() => {
@@ -84,13 +113,6 @@ export function MapView({
         }).addTo(mapInstanceRef.current);
       }
 
-      const shipwreckIcon = window.L.divIcon({
-        html: '<div style="background-color: #f97316; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid white; box-shadow: 0 1px 4px rgba(0,0,0,0.4);"></div>',
-        className: 'custom-shipwreck-marker',
-        iconSize: [13, 13],
-        iconAnchor: [6.5, 6.5]
-      });
-
       // Remove existing cluster group
       if (clusterGroupRef.current) {
         mapInstanceRef.current.removeLayer(clusterGroupRef.current);
@@ -123,8 +145,16 @@ export function MapView({
       });
 
       filteredWrecks.forEach(wreck => {
+        // Create depth-based colored marker
+        const wreckIcon = window.L.divIcon({
+          html: createDepthIcon(wreck.depth),
+          className: 'custom-shipwreck-marker',
+          iconSize: [13, 13],
+          iconAnchor: [6.5, 6.5]
+        });
+
         const marker = window.L.marker([wreck.latitude, wreck.longitude], {
-          icon: shipwreckIcon
+          icon: wreckIcon
         });
 
         const yearDisplay = formatYear(wreck.yearStart, wreck.yearEnd);
@@ -147,6 +177,20 @@ export function MapView({
 
         marker.on('click', () => {
           handleWreckClick(wreck);
+        });
+
+        // Add hover events for preview
+        marker.on('mouseover', () => {
+          if (hoverTimeoutRef.current) {
+            clearTimeout(hoverTimeoutRef.current);
+          }
+          setHoveredWreck(wreck);
+        });
+
+        marker.on('mouseout', () => {
+          hoverTimeoutRef.current = setTimeout(() => {
+            setHoveredWreck(null);
+          }, 200);
         });
 
         // Add marker to cluster group instead of directly to map
@@ -380,6 +424,72 @@ export function MapView({
               Press <kbd className="px-1 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-[9px]">M</kbd> to toggle
               <br/>
               Press <kbd className="px-1 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-[9px]">1-5</kbd> to switch layers
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Hover Preview Card */}
+      {hoveredWreck && (
+        <div
+          className={`absolute top-4 right-4 w-72 rounded-lg border ${theme.border} shadow-xl z-[1000] overflow-hidden transition-opacity duration-200`}
+          style={{ backgroundColor: getLayerBgColor() }}
+          onMouseEnter={() => {
+            if (hoverTimeoutRef.current) {
+              clearTimeout(hoverTimeoutRef.current);
+            }
+          }}
+          onMouseLeave={() => setHoveredWreck(null)}
+        >
+          {/* Header with name */}
+          <div className="bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-3">
+            <div className="flex items-center space-x-2">
+              <Anchor className="w-5 h-5 text-white" />
+              <h4 className="font-bold text-white truncate">{hoveredWreck.name}</h4>
+            </div>
+          </div>
+
+          {/* Content */}
+          <div className="p-4 space-y-2">
+            {/* Year and Depth */}
+            <div className="flex justify-between text-sm">
+              <div>
+                <span className={`${theme.textSecondary} text-xs`}>{t.yearSunk}</span>
+                <p className={`${theme.text} font-medium`}>{formatYear(hoveredWreck.yearStart, hoveredWreck.yearEnd)}</p>
+              </div>
+              {hoveredWreck.depth && (
+                <div className="text-right">
+                  <span className={`${theme.textSecondary} text-xs`}>{t.depth}</span>
+                  <p className={`${theme.text} font-medium`}>{formatDepth ? formatDepth(hoveredWreck.depth) : `${hoveredWreck.depth}m`}</p>
+                </div>
+              )}
+            </div>
+
+            {/* Distance from user */}
+            {userLocation && (
+              <div className="flex items-center space-x-2 py-1 px-2 bg-blue-100 dark:bg-blue-900 rounded">
+                <Waves className="w-4 h-4 text-blue-500" />
+                <span className="text-sm text-blue-700 dark:text-blue-300 font-medium">
+                  {formatDistance(calculateDistance(
+                    userLocation.latitude,
+                    userLocation.longitude,
+                    hoveredWreck.latitude,
+                    hoveredWreck.longitude
+                  ))} {t.away || 'away'}
+                </span>
+              </div>
+            )}
+
+            {/* Description preview */}
+            {hoveredWreck.description && (
+              <p className={`text-sm ${theme.textSecondary} line-clamp-2`}>
+                {hoveredWreck.description}
+              </p>
+            )}
+
+            {/* Click hint */}
+            <p className={`text-xs ${theme.textSecondary} text-center pt-2 border-t ${theme.border}`}>
+              {t.clickForDetails || 'Click marker for full details'}
             </p>
           </div>
         </div>

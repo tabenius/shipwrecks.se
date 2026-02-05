@@ -1,8 +1,10 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy, Suspense, useState, useMemo } from 'react';
 import { Star, Printer, X, Edit2, Copy, ChevronUp, ChevronDown, Upload, Eye, Users, Lock } from 'lucide-react';
 import { WeatherWidget } from './WeatherWidget';
 import { TideWidget } from './TideWidget';
 import { NoteEditor } from './NoteEditor';
+import { ImageLightbox } from './ImageLightbox';
+import { SidebarSkeleton } from './Skeleton';
 import { calculateDistance, formatDistance } from '../utils/distance';
 import { useWreck } from '../contexts/WreckContext';
 
@@ -42,7 +44,8 @@ export function Sidebar({
   addDocumentationLink,
   removeDocLink,
   updateNoteVisibility,
-  themeMode
+  themeMode,
+  loading
 }) {
   // Get editing state from context
   const {
@@ -57,6 +60,34 @@ export function Sidebar({
     cancelEditing,
     copyCoordinates
   } = useWreck();
+
+  // Lightbox state
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
+
+  // Combine all images for lightbox
+  const allImages = useMemo(() => {
+    if (!selectedWreck) return [];
+    const images = [];
+    // Add uploaded images
+    if (selectedWreck.images) {
+      selectedWreck.images.forEach(img => {
+        images.push({ url: img.url, title: img.name, source: t.uploaded });
+      });
+    }
+    // Add external images
+    if (selectedWreck.external_images) {
+      selectedWreck.external_images.forEach(img => {
+        images.push({ url: img.url, title: img.title, source: img.source });
+      });
+    }
+    return images;
+  }, [selectedWreck, t.uploaded]);
+
+  const openLightbox = (index) => {
+    setLightboxIndex(index);
+    setLightboxOpen(true);
+  };
 
   const saveField = (field) => {
     if (selectedWreck) {
@@ -109,6 +140,11 @@ export function Sidebar({
           </button>
         </div>
       </div>
+
+      {/* Show skeleton when loading */}
+      {loading && !selectedWreck && (
+        <SidebarSkeleton theme={theme} />
+      )}
 
       {selectedWreck && (
         <div className="space-y-4">
@@ -569,15 +605,16 @@ export function Sidebar({
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              {selectedWreck.images && selectedWreck.images.map(image => (
+              {selectedWreck.images && selectedWreck.images.map((image, index) => (
                 <div key={image.id} className="relative group">
                   <img
                     src={image.url}
                     alt={image.name}
-                    className="w-full h-20 object-cover rounded-lg border border-gray-300"
+                    className="w-full h-20 object-cover rounded-lg border border-gray-300 cursor-pointer hover:opacity-80 transition-opacity"
+                    onClick={() => openLightbox(index)}
                   />
                   <button
-                    onClick={() => removeImage(image.id)}
+                    onClick={(e) => { e.stopPropagation(); removeImage(image.id); }}
                     className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
                   >
                     <X className="w-3 h-3" />
@@ -641,28 +678,32 @@ export function Sidebar({
 
             {selectedWreck.external_images && selectedWreck.external_images.length > 0 && (
               <div className="space-y-2">
-                {selectedWreck.external_images.map((img, index) => (
-                  <div key={index} className={`p-2 border ${theme.border} rounded group relative`}>
-                    {img.url && (
-                      <img
-                        src={img.url}
-                        alt={img.title || 'External image'}
-                        className="w-full h-32 object-cover rounded mb-2"
-                        onError={(e) => { e.target.style.display = 'none'; }}
-                      />
-                    )}
-                    <p className={`text-sm font-medium ${theme.text}`}>{img.title}</p>
-                    {img.source && (
-                      <p className={`text-xs ${theme.textSecondary}`}>Source: {img.source}</p>
-                    )}
-                    <button
-                      onClick={() => removeExternalImage(index)}
-                      className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                ))}
+                {selectedWreck.external_images.map((img, index) => {
+                  const uploadedCount = selectedWreck.images?.length || 0;
+                  return (
+                    <div key={index} className={`p-2 border ${theme.border} rounded group relative`}>
+                      {img.url && (
+                        <img
+                          src={img.url}
+                          alt={img.title || 'External image'}
+                          className="w-full h-32 object-cover rounded mb-2 cursor-pointer hover:opacity-80 transition-opacity"
+                          onClick={() => openLightbox(uploadedCount + index)}
+                          onError={(e) => { e.target.style.display = 'none'; }}
+                        />
+                      )}
+                      <p className={`text-sm font-medium ${theme.text}`}>{img.title}</p>
+                      {img.source && (
+                        <p className={`text-xs ${theme.textSecondary}`}>Source: {img.source}</p>
+                      )}
+                      <button
+                        onClick={() => removeExternalImage(index)}
+                        className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -749,6 +790,15 @@ export function Sidebar({
           </div>
         </div>
       )}
+
+      {/* Image Lightbox */}
+      <ImageLightbox
+        images={allImages}
+        initialIndex={lightboxIndex}
+        isOpen={lightboxOpen}
+        onClose={() => setLightboxOpen(false)}
+        t={t}
+      />
     </div>
   );
 }
