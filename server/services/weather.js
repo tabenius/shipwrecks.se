@@ -24,6 +24,12 @@ const TIDE_STATIONS = [
  * Calculate distance between two coordinates in kilometers
  */
 function calculateDistance(lat1, lon1, lat2, lon2) {
+  // Convert to numbers in case strings are passed
+  lat1 = parseFloat(lat1);
+  lon1 = parseFloat(lon1);
+  lat2 = parseFloat(lat2);
+  lon2 = parseFloat(lon2);
+
   const R = 6371; // Earth's radius in km
   const dLat = (lat2 - lat1) * Math.PI / 180;
   const dLon = (lon2 - lon1) * Math.PI / 180;
@@ -95,9 +101,9 @@ function parseForecastData(data) {
  */
 async function fetchWeatherFromSMHI(latitude, longitude) {
   try {
-    // Round coordinates to 6 decimals for SMHI API
-    const lat = parseFloat(latitude.toFixed(6));
-    const lon = parseFloat(longitude.toFixed(6));
+    // Convert to numbers and round coordinates to 6 decimals for SMHI API
+    const lat = parseFloat(parseFloat(latitude).toFixed(6));
+    const lon = parseFloat(parseFloat(longitude).toFixed(6));
 
     const url = `${SMHI_FORECAST_BASE}/lon/${lon}/lat/${lat}/data.json`;
     logger.info(`Fetching weather from SMHI: ${url}`);
@@ -130,6 +136,10 @@ async function fetchWeatherFromSMHI(latitude, longitude) {
  * Get weather forecast for a location with caching
  */
 export async function getWeatherForLocation(latitude, longitude) {
+  // Ensure coordinates are numbers
+  latitude = parseFloat(latitude);
+  longitude = parseFloat(longitude);
+
   try {
     // Check cache first
     const cached = await weatherRepo.findCachedWeather(latitude, longitude);
@@ -236,6 +246,10 @@ async function fetchTideFromSMHI(stationId) {
  * Returns water level from nearest tide station
  */
 export async function getTideForLocation(latitude, longitude) {
+  // Ensure coordinates are numbers
+  latitude = parseFloat(latitude);
+  longitude = parseFloat(longitude);
+
   try {
     // Find nearest tide station
     const station = findNearestTideStation(latitude, longitude);
