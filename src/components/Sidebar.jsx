@@ -328,9 +328,9 @@ export function Sidebar({
               <div>
                 <p className={`${theme.text}`}>{formatDepth(selectedWreck.depth)}</p>
                 {getDiveCertification(selectedWreck.depth) && (
-                  <div className="mt-2">
-                    <span className={`${theme.textSecondary} text-xs`}>{t.certificationRequired}</span>
-                    <div className={`mt-1 inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${getDiveCertification(selectedWreck.depth).bgColor} ${getDiveCertification(selectedWreck.depth).textColor}`}>
+                  <div className="mt-3">
+                    <span className={`${theme.textSecondary} text-xs block mb-1.5`}>{t.certificationRequired}</span>
+                    <div className={`inline-flex items-center px-3 py-1.5 rounded-full text-sm font-medium ${getDiveCertification(selectedWreck.depth).bgColor} ${getDiveCertification(selectedWreck.depth).textColor}`}>
                       <span className="mr-2">{getDiveCertification(selectedWreck.depth).icon}</span>
                       {getDiveCertification(selectedWreck.depth).level}
                     </div>
