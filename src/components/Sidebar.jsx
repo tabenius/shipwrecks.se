@@ -6,6 +6,7 @@ import { NoteEditor } from './NoteEditor';
 import { ImageLightbox } from './ImageLightbox';
 import { SidebarSkeleton } from './Skeleton';
 import { calculateDistance, formatDistance } from '../utils/distance';
+import { decodeHtmlEntities } from '../utils/htmlEntities';
 import { useWreck } from '../contexts/WreckContext';
 
 // Lazy load MDEditor
@@ -476,7 +477,7 @@ export function Sidebar({
                 </div>
               </div>
             ) : (
-              <p className={`${theme.textSecondary} text-sm`}>{selectedWreck.description || t.unknown}</p>
+              <p className={`${theme.textSecondary} text-sm`}>{decodeHtmlEntities(selectedWreck.description) || t.unknown}</p>
             )}
           </div>
 
@@ -507,7 +508,7 @@ export function Sidebar({
                 </div>
               </div>
             ) : (
-              <p className={`${theme.textSecondary} text-sm`}>{selectedWreck.miscellaneous || t.unknown}</p>
+              <p className={`${theme.textSecondary} text-sm`}>{decodeHtmlEntities(selectedWreck.miscellaneous) || t.unknown}</p>
             )}
           </div>
 

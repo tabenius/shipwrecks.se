@@ -1,6 +1,7 @@
 import React from 'react';
 import { Star, Navigation } from 'lucide-react';
 import { calculateDistance, formatDistance } from '../utils/distance';
+import { decodeHtmlEntities } from '../utils/htmlEntities';
 import { ListViewSkeleton } from './Skeleton';
 
 /**
@@ -78,7 +79,7 @@ export function ListView({
                     {t.yearSunk}: {formatYear(wreck.yearStart, wreck.yearEnd)}
                     {wreck.depth && ` • ${t.depth}: ${formatDepth(wreck.depth)}`}
                   </p>
-                  <p className={`${theme.textSecondary} text-sm mt-2`}>{wreck.description}</p>
+                  <p className={`${theme.textSecondary} text-sm mt-2`}>{decodeHtmlEntities(wreck.description)}</p>
                 </div>
                 <div className="flex items-center space-x-2 ml-4">
                   {wreck.starred && (

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Map, X, Anchor, Waves } from 'lucide-react';
 import { calculateDistance, formatDistance } from '../utils/distance';
+import { decodeHtmlEntities } from '../utils/htmlEntities';
 
 /**
  * Get marker color based on depth (dive certification levels)
@@ -163,7 +164,7 @@ export function MapView({
           <div style="min-width: 220px;">
             <h3 style="margin: 0 0 8px 0; font-weight: bold;">${wreck.name}</h3>
             <p style="margin: 0 0 4px 0; font-size: 13px; color: #666;">${t.yearSunk}: ${yearDisplay}${depthDisplay ? ` • ${t.depth}: ${depthDisplay}` : ''}</p>
-            <p style="margin: 0; font-size: 12px; color: #888;">${wreck.description || ''}</p>
+            <p style="margin: 0; font-size: 12px; color: #888;">${decodeHtmlEntities(wreck.description) || ''}</p>
           </div>
         `);
 
@@ -483,7 +484,7 @@ export function MapView({
             {/* Description preview */}
             {hoveredWreck.description && (
               <p className={`text-sm ${theme.textSecondary} line-clamp-2`}>
-                {hoveredWreck.description}
+                {decodeHtmlEntities(hoveredWreck.description)}
               </p>
             )}
 
