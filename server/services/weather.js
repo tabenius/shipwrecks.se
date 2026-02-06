@@ -8,16 +8,18 @@ import { logger } from '../index.js';
 
 // SMHI API endpoints
 const SMHI_FORECAST_BASE = 'https://opendata-download-metfcst.smhi.se/api/category/pmp3g/version/2/geotype/point';
-const SMHI_TIDE_BASE = 'https://opendata-download-ocobs.smhi.se/api/version/latest/parameter/2';
+// Parameter 6 = Havsvattenstånd (sea water level in cm)
+const SMHI_TIDE_BASE = 'https://opendata-download-ocobs.smhi.se/api/version/latest/parameter/6';
 
-// Major Swedish tide stations (hardcoded for common locations)
+// Major Swedish tide stations for parameter 6 (Havsvattenstånd)
+// Station IDs are specific to each SMHI parameter type
 const TIDE_STATIONS = [
-  { id: 2, name: 'Stockholm', lat: 59.324, lon: 18.080 },
-  { id: 9, name: 'Landsort', lat: 58.742, lon: 17.865 },
-  { id: 13, name: 'Kungsholmsfort', lat: 56.104, lon: 15.590 },
-  { id: 22, name: 'Klagshamn', lat: 55.531, lon: 12.893 },
-  { id: 31, name: 'Göteborg', lat: 57.708, lon: 11.833 },
-  { id: 33, name: 'Smögen', lat: 58.350, lon: 11.222 }
+  { id: 2069, name: 'Stockholm', lat: 59.3242, lon: 18.0817 },
+  { id: 2507, name: 'Landsort Norra', lat: 58.7687, lon: 17.8589 },
+  { id: 2088, name: 'Kungsholmsfort', lat: 56.1052, lon: 15.5893 },
+  { id: 2095, name: 'Klagshamn', lat: 55.5222, lon: 12.8936 },
+  { id: 33089, name: 'Göteborg-Krossholmen', lat: 57.6913, lon: 11.7712 },
+  { id: 2111, name: 'Smögen', lat: 58.3536, lon: 11.2178 }
 ];
 
 /**
