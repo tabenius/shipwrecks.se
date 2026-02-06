@@ -13,7 +13,7 @@ export function WeatherWidget({ weatherData, isLoading, theme, t }) {
     return (
       <div>
         <h4 className={`font-semibold ${theme.text} mb-2`}>{t.currentWeather}</h4>
-        <p className={`${theme.textSecondary} text-sm`}>Loading weather...</p>
+        <p className={`${theme.textSecondary} text-sm`}>{t.loadingWeather}</p>
       </div>
     );
   }
@@ -54,7 +54,7 @@ export function WeatherWidget({ weatherData, isLoading, theme, t }) {
         )}
         {weatherData.cached && (
           <p className={`${theme.textSecondary} text-xs italic`}>
-            {weatherData.expired ? '⚠️ Data may be outdated' : 'Cached data'}
+            {weatherData.expired ? `⚠️ ${t.dataOutdated}` : t.cachedData}
           </p>
         )}
       </div>
