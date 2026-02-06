@@ -68,7 +68,7 @@ export function ListView({
               <div className="flex justify-between items-start">
                 <div className="flex-1">
                   <div className="flex items-center space-x-2">
-                    <h3 className={`font-bold ${theme.text} text-lg`}>{wreck.name}</h3>
+                    <h3 className={`font-bold ${theme.text} text-lg`}>{decodeHtmlEntities(wreck.name)}</h3>
                     {distance !== null && (
                       <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 text-xs rounded-full font-medium">
                         {formatDistance(distance)}

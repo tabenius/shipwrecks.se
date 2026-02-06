@@ -162,7 +162,7 @@ export function MapView({
         const depthDisplay = wreck.depth ? `${wreck.depth}m` : '';
         marker.bindPopup(`
           <div style="min-width: 220px;">
-            <h3 style="margin: 0 0 8px 0; font-weight: bold;">${wreck.name}</h3>
+            <h3 style="margin: 0 0 8px 0; font-weight: bold;">${decodeHtmlEntities(wreck.name)}</h3>
             <p style="margin: 0 0 4px 0; font-size: 13px; color: #666;">${t.yearSunk}: ${yearDisplay}${depthDisplay ? ` • ${t.depth}: ${depthDisplay}` : ''}</p>
             <p style="margin: 0; font-size: 12px; color: #888;">${decodeHtmlEntities(wreck.description) || ''}</p>
           </div>
@@ -171,7 +171,7 @@ export function MapView({
         const distanceText = userLocation
           ? ` - ${formatDistance(calculateDistance(userLocation.latitude, userLocation.longitude, wreck.latitude, wreck.longitude))}`
           : '';
-        marker.bindTooltip(`${wreck.name} (${yearDisplay})${depthDisplay ? ` ${depthDisplay}` : ''}${distanceText}`, {
+        marker.bindTooltip(`${decodeHtmlEntities(wreck.name)} (${yearDisplay})${depthDisplay ? ` ${depthDisplay}` : ''}${distanceText}`, {
           direction: 'top',
           offset: [0, -5]
         });
@@ -446,7 +446,7 @@ export function MapView({
           <div className="bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-3">
             <div className="flex items-center space-x-2">
               <Anchor className="w-5 h-5 text-white" />
-              <h4 className="font-bold text-white truncate">{hoveredWreck.name}</h4>
+              <h4 className="font-bold text-white truncate">{decodeHtmlEntities(hoveredWreck.name)}</h4>
             </div>
           </div>
 

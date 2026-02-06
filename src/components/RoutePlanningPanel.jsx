@@ -1,5 +1,6 @@
 import React from 'react';
 import { X } from 'lucide-react';
+import { decodeHtmlEntities } from '../utils/htmlEntities';
 
 /**
  * Route planning panel component
@@ -94,7 +95,7 @@ export function RoutePlanningPanel({
                 const wreck = wrecks.find(w => w.id === wreckId);
                 return wreck ? (
                   <div key={wreckId} className="flex justify-between items-center text-sm">
-                    <span className={theme.text}>{index + 1}. {wreck.name}</span>
+                    <span className={theme.text}>{index + 1}. {decodeHtmlEntities(wreck.name)}</span>
                     <button
                       onClick={() => onRemoveWreck(wreckId)}
                       className={`p-1 rounded ${theme.buttonSecondary}`}

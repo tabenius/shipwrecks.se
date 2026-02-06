@@ -177,7 +177,7 @@ export function Sidebar({
                 </div>
               </div>
             ) : (
-              <h3 className={`text-2xl font-bold ${theme.text}`}>{selectedWreck.name || t.unknown}</h3>
+              <h3 className={`text-2xl font-bold ${theme.text}`}>{decodeHtmlEntities(selectedWreck.name) || t.unknown}</h3>
             )}
           </div>
 
