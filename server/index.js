@@ -147,6 +147,10 @@ async function requireAdmin(req, res, next) {
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+// Trust proxy - required for rate limiting behind reverse proxy (nginx, etc.)
+// This allows express-rate-limit to use X-Forwarded-For header for client IP
+app.set('trust proxy', 1);
+
 // Initialize Stripe
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
   apiVersion: '2023-10-16',
