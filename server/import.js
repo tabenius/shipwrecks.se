@@ -235,6 +235,51 @@ export function parseGPX(content) {
 // ============================================================================
 
 /**
+ * Parse year and depth from mixed text field
+ * Handles formats like: "1917  Depth = 26 m", "1834  Depth = 9 m", "Depth = 20 m"
+ * @param {string|number} value - Raw value from column
+ * @returns {Object} { year: number|null, depth: number|null }
+ */
+function parseYearAndDepthFromMixed(value) {
+  let year = null;
+  let depth = null;
+
+  // If it's a number, check if it's a year
+  if (typeof value === 'number') {
+    const parsedYear = parseYear(value);
+    if (parsedYear) {
+      return { year: parsedYear, depth: null };
+    }
+    return { year: null, depth: null };
+  }
+
+  if (!value || typeof value !== 'string') {
+    return { year: null, depth: null };
+  }
+
+  const text = value.trim();
+  if (!text) return { year: null, depth: null };
+
+  // Extract year - look for 4-digit year at start or anywhere
+  // Handle patterns like "1917  Depth = 26 m" or "1700-talet  Depth = 5 m"
+  const yearMatch = text.match(/^(\d{4})\b/);
+  if (yearMatch) {
+    const yr = parseInt(yearMatch[1]);
+    if (yr >= 1700 && yr <= 2024) {
+      year = yr;
+    }
+  }
+
+  // Extract depth - look for "Depth = X m" or "Depth = X.X m" patterns
+  const depthMatch = text.match(/Depth\s*=\s*(\d+(?:\.\d+)?)\s*m/i);
+  if (depthMatch) {
+    depth = parseFloat(depthMatch[1]);
+  }
+
+  return { year, depth };
+}
+
+/**
  * Parse Excel file (XLS/XLSX)
  * @param {Buffer|string} content - File content or path
  * @returns {Object} Result with wrecks array and stats
@@ -258,9 +303,9 @@ export function parseExcel(content) {
       return;
     }
 
-    // Expected: Name, Year, Lat, Lon, Type
+    // Column 0: Name, Column 1: Year/Depth mixed, Column 2: Lat, Column 3: Lon
     const name = cleanName(row[0]);
-    const year = parseYear(row[1]);
+    const { year, depth } = parseYearAndDepthFromMixed(row[1]);
     const latitude = parseCoordinate(row[2], 'lat');
     const longitude = parseCoordinate(row[3], 'lon');
 
@@ -281,7 +326,7 @@ export function parseExcel(content) {
       longitude,
       yearStart: year,
       yearEnd: year,
-      depth: null,
+      depth,
       description: ''
     });
   });
@@ -291,7 +336,7 @@ export function parseExcel(content) {
     stats: {
       total: wrecks.length,
       withYear: wrecks.filter(w => w.yearStart !== null).length,
-      withDepth: 0,
+      withDepth: wrecks.filter(w => w.depth !== null).length,
       skipped
     },
     errors,
