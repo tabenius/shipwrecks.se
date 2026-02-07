@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Sinking ship hull tilted -->
+  <path d="M45 180 L90 80 L200 130 L210 180" fill="none"/>
+  <!-- Ship deck/cabin -->
+  <path d="M95 78 L85 45 L130 60 L125 85" fill="none"/>
+  <!-- Mast/funnel tilted -->
+  <line x1="105" y1="52" x2="70" y2="20"/>
+  <!-- Portholes -->
+  <circle cx="130" cy="120" r="12" fill="none"/>
+  <circle cx="165" cy="135" r="12" fill="none"/>
+  <circle cx="175" cy="165" r="10" fill="none"/>
+  <!-- Waves -->
+  <path d="M20 195 Q45 175, 70 195 Q95 215, 120 195 Q145 175, 170 195 Q195 215, 220 195 Q235 180, 250 195" fill="none"/>
+  <path d="M10 225 Q35 205, 60 225 Q85 245, 110 225 Q135 205, 160 225 Q185 245, 210 225 Q235 205, 250 225" fill="none"/>
+</svg>
