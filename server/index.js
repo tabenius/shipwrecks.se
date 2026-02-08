@@ -541,15 +541,14 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
  * GET /api/auth/verify-email?token=...
  */
 app.get('/api/auth/verify-email', async (req, res) => {
+  const APP_URL = process.env.APP_URL || 'http://localhost:5173';
+
   try {
     const { token } = req.query;
 
     if (!token) {
-      return res.status(400).json({
-        error: 'Missing token',
-        code: 'MISSING_TOKEN',
-        message: 'Verification token is required'
-      });
+      // Redirect to frontend with error
+      return res.redirect(`${APP_URL}/?verified=error&message=missing_token`);
     }
 
     const user = await authService.verifyEmail(token);
@@ -557,28 +556,17 @@ app.get('/api/auth/verify-email', async (req, res) => {
     // Send welcome email
     await emailService.sendWelcomeEmail(user.email, user.displayName);
 
-    res.json({
-      success: true,
-      message: 'Email verified successfully. You can now log in.',
-      user
-    });
+    // Redirect to frontend with success
+    res.redirect(`${APP_URL}/?verified=success`);
 
   } catch (error) {
     logger.error('Email verification error:', error);
 
     if (error.message === 'INVALID_TOKEN') {
-      return res.status(400).json({
-        error: 'Invalid or expired token',
-        code: 'INVALID_TOKEN',
-        message: 'This verification link is invalid or has expired. Please request a new one.'
-      });
+      return res.redirect(`${APP_URL}/?verified=error&message=invalid_token`);
     }
 
-    res.status(500).json({
-      error: 'Verification failed',
-      code: 'VERIFICATION_ERROR',
-      message: error.message
-    });
+    res.redirect(`${APP_URL}/?verified=error&message=unknown`);
   }
 });
 

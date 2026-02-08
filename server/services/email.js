@@ -15,6 +15,7 @@ const EMAIL_USER = process.env.EMAIL_USER;
 const EMAIL_PASS = process.env.EMAIL_PASS;
 const EMAIL_FROM = process.env.EMAIL_FROM || 'Svenska Vrak <noreply@shipwrecks.se>';
 const APP_URL = process.env.APP_URL || 'http://localhost:5173';
+const API_URL = process.env.API_URL || 'http://localhost:3001';
 
 // Create transporter
 let transporter = null;
@@ -78,7 +79,7 @@ async function sendEmail({ to, subject, html, text }) {
  * Send verification email to new user
  */
 export async function sendVerificationEmail(email, verificationToken, displayName) {
-  const verifyUrl = `${APP_URL}/verify-email?token=${verificationToken}`;
+  const verifyUrl = `${API_URL}/api/auth/verify-email?token=${verificationToken}`;
 
   const html = `
 <!DOCTYPE html>
@@ -149,6 +150,7 @@ Svenska Vrak
  * Send password reset email
  */
 export async function sendPasswordResetEmail(email, resetToken, displayName) {
+  // Password reset goes to frontend which has the reset form
   const resetUrl = `${APP_URL}/reset-password?token=${resetToken}`;
 
   const html = `
