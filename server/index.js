@@ -541,7 +541,12 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
  * GET /api/auth/verify-email?token=...
  */
 app.get('/api/auth/verify-email', async (req, res) => {
-  const APP_URL = process.env.APP_URL || 'http://localhost:5173';
+  const APP_URL = process.env.APP_URL;
+
+  if (!APP_URL) {
+    logger.error('APP_URL environment variable is not set');
+    return res.status(500).send('Server configuration error: APP_URL not set');
+  }
 
   try {
     const { token } = req.query;

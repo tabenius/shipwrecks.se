@@ -14,8 +14,16 @@ const EMAIL_SECURE = process.env.EMAIL_SECURE === 'true';
 const EMAIL_USER = process.env.EMAIL_USER;
 const EMAIL_PASS = process.env.EMAIL_PASS;
 const EMAIL_FROM = process.env.EMAIL_FROM || 'Svenska Vrak <noreply@shipwrecks.se>';
-const APP_URL = process.env.APP_URL || 'http://localhost:5173';
-const API_URL = process.env.API_URL || 'http://localhost:3001';
+const APP_URL = process.env.APP_URL;
+const API_URL = process.env.API_URL;
+
+// Validate required URLs at startup
+if (!APP_URL) {
+  console.warn('[EMAIL] Warning: APP_URL environment variable is not set. Password reset links will fail.');
+}
+if (!API_URL) {
+  console.warn('[EMAIL] Warning: API_URL environment variable is not set. Verification links will fail.');
+}
 
 // Create transporter
 let transporter = null;
