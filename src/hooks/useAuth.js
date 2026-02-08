@@ -48,6 +48,8 @@ export function useAuth() {
         groupId: currentUser.groupId,
         isAdmin: currentUser.isAdmin,
         emailVerified: currentUser.emailVerified,
+        avatarUrl: currentUser.avatarUrl,
+        bio: currentUser.bio,
       };
       localStorage.setItem('currentUser', JSON.stringify(safeUserData));
       localStorage.setItem('lastActivity', Date.now().toString());
@@ -175,6 +177,8 @@ export function useAuth() {
         groupId: data.user.groupId,
         isAdmin: data.user.isAdmin,
         emailVerified: data.user.emailVerified !== false,
+        avatarUrl: data.user.avatarUrl,
+        bio: data.user.bio,
       });
       return true;
     } catch (error) {
@@ -242,6 +246,14 @@ export function useAuth() {
   }, []);
 
   /**
+   * Update user profile data
+   * @param {Object} updates - Profile fields to update
+   */
+  const updateUserProfile = useCallback((updates) => {
+    setCurrentUser(prev => prev ? { ...prev, ...updates } : null);
+  }, []);
+
+  /**
    * Logout the current user
    */
   const logout = useCallback(() => {
@@ -271,6 +283,7 @@ export function useAuth() {
     logout,
     clearError,
     getAuthHeaders,
+    updateUserProfile,
   };
 }
 

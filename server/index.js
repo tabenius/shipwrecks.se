@@ -269,6 +269,10 @@ app.use(cors({
   maxAge: 600 // Cache preflight for 10 minutes
 }));
 
+// Serve static files from uploads directory
+const uploadsDir = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
+app.use('/uploads', express.static(uploadsDir));
+
 // Stripe webhook needs raw body for signature verification - must come before json parser
 app.post('/api/webhook', bodyParser.raw({ type: 'application/json' }), async (req, res) => {
   const sig = req.headers['stripe-signature'];
@@ -849,7 +853,7 @@ app.get('/api/auth/me', async (req, res) => {
 // Configure multer for avatar uploads
 const avatarStorage = multer.diskStorage({
   destination: async (req, file, cb) => {
-    const avatarDir = path.join(process.env.UPLOAD_DIR || './uploads', 'avatars');
+    const avatarDir = path.join(uploadsDir, 'avatars');
     try {
       await fs.mkdir(avatarDir, { recursive: true });
       cb(null, avatarDir);
@@ -985,7 +989,7 @@ app.delete('/api/profile/avatar', requireJWTAuth, async (req, res) => {
 
     if (user.avatar_url) {
       // Delete the file
-      const avatarPath = path.join(process.env.UPLOAD_DIR || './uploads', user.avatar_url.replace('/uploads/', ''));
+      const avatarPath = path.join(uploadsDir, user.avatar_url.replace('/uploads/', ''));
       try {
         await fs.unlink(avatarPath);
       } catch (e) {

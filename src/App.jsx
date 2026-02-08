@@ -154,14 +154,14 @@ const ShipwreckExplorer = () => {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Authentication state from custom hook
-  const { currentUser, authToken, loginError, isLoggingIn, login, logout, clearError, register, forgotPassword, resendVerification } = useAuth();
+  const { currentUser, authToken, loginError, isLoggingIn, login, logout, clearError, register, forgotPassword, resendVerification, updateUserProfile } = useAuth();
 
   // Handler for profile updates
   const handleProfileUpdate = useCallback((updatedUser) => {
-    // The useAuth hook handles user state, but we need to trigger a re-render
-    // This will be called when avatar/profile is updated
+    // Update the user state in useAuth hook
+    updateUserProfile(updatedUser);
     logger.info('Profile updated:', updatedUser);
-  }, []);
+  }, [updateUserProfile]);
 
   const [csvImportMode, setCsvImportMode] = useState('append');
   const csvModalJustOpened = React.useRef(false);
