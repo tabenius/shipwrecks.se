@@ -843,6 +843,206 @@ app.get('/api/auth/me', async (req, res) => {
 });
 
 // ============================================================================
+// PROFILE ROUTES
+// ============================================================================
+
+// Configure multer for avatar uploads
+const avatarStorage = multer.diskStorage({
+  destination: async (req, file, cb) => {
+    const avatarDir = path.join(process.env.UPLOAD_DIR || './uploads', 'avatars');
+    try {
+      await fs.mkdir(avatarDir, { recursive: true });
+      cb(null, avatarDir);
+    } catch (error) {
+      cb(error, null);
+    }
+  },
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    // Use user ID as filename for easy overwriting
+    cb(null, `${req.userId}${ext}`);
+  }
+});
+
+const avatarUpload = multer({
+  storage: avatarStorage,
+  limits: {
+    fileSize: 2 * 1024 * 1024 // 2MB max
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    if (!allowedTypes.includes(file.mimetype)) {
+      return cb(new Error('Only JPEG, PNG, GIF, and WebP images are allowed'));
+    }
+    cb(null, true);
+  }
+});
+
+/**
+ * Update user profile
+ * PUT /api/profile
+ * Body: { displayName, bio }
+ */
+app.put('/api/profile', requireJWTAuth, async (req, res) => {
+  try {
+    const { displayName, bio } = req.body;
+    const userId = req.userId;
+
+    const updates = {};
+    if (displayName !== undefined) updates.display_name = displayName;
+    if (bio !== undefined) updates.bio = bio;
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({
+        error: 'No fields to update',
+        code: 'NO_UPDATES'
+      });
+    }
+
+    const user = await usersRepo.update(userId, updates);
+
+    res.json({
+      success: true,
+      user: {
+        id: user.id,
+        email: user.email,
+        displayName: user.display_name,
+        bio: user.bio,
+        avatarUrl: user.avatar_url,
+        emailVerified: user.email_verified
+      }
+    });
+
+  } catch (error) {
+    logger.error('Profile update error:', error);
+    res.status(500).json({
+      error: 'Failed to update profile',
+      code: 'UPDATE_ERROR',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * Upload avatar
+ * POST /api/profile/avatar
+ * Body: multipart/form-data with 'avatar' file
+ */
+app.post('/api/profile/avatar', requireJWTAuth, avatarUpload.single('avatar'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        error: 'No file uploaded',
+        code: 'NO_FILE'
+      });
+    }
+
+    // Construct the avatar URL
+    const avatarUrl = `/uploads/avatars/${req.file.filename}`;
+
+    // Update user with new avatar URL
+    const user = await usersRepo.update(req.userId, { avatar_url: avatarUrl });
+
+    res.json({
+      success: true,
+      avatarUrl: user.avatar_url,
+      user: {
+        id: user.id,
+        email: user.email,
+        displayName: user.display_name,
+        bio: user.bio,
+        avatarUrl: user.avatar_url
+      }
+    });
+
+  } catch (error) {
+    logger.error('Avatar upload error:', error);
+
+    // Clean up uploaded file on error
+    if (req.file) {
+      try {
+        await fs.unlink(req.file.path);
+      } catch (e) {
+        // Ignore cleanup errors
+      }
+    }
+
+    res.status(500).json({
+      error: 'Failed to upload avatar',
+      code: 'UPLOAD_ERROR',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * Delete avatar
+ * DELETE /api/profile/avatar
+ */
+app.delete('/api/profile/avatar', requireJWTAuth, async (req, res) => {
+  try {
+    const user = await usersRepo.findById(req.userId);
+
+    if (user.avatar_url) {
+      // Delete the file
+      const avatarPath = path.join(process.env.UPLOAD_DIR || './uploads', user.avatar_url.replace('/uploads/', ''));
+      try {
+        await fs.unlink(avatarPath);
+      } catch (e) {
+        // File might not exist, ignore
+      }
+    }
+
+    // Clear avatar URL in database
+    await usersRepo.update(req.userId, { avatar_url: null });
+
+    res.json({ success: true });
+
+  } catch (error) {
+    logger.error('Avatar delete error:', error);
+    res.status(500).json({
+      error: 'Failed to delete avatar',
+      code: 'DELETE_ERROR',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * Get user profile (public info)
+ * GET /api/profile/:userId
+ */
+app.get('/api/profile/:userId', async (req, res) => {
+  try {
+    const user = await usersRepo.findById(req.params.userId);
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+        code: 'NOT_FOUND'
+      });
+    }
+
+    // Return only public info
+    res.json({
+      id: user.id,
+      displayName: user.display_name,
+      bio: user.bio,
+      avatarUrl: user.avatar_url,
+      createdAt: user.created_at
+    });
+
+  } catch (error) {
+    logger.error('Get profile error:', error);
+    res.status(500).json({
+      error: 'Failed to get profile',
+      code: 'FETCH_ERROR',
+      message: error.message
+    });
+  }
+});
+
+// ============================================================================
 // STRIPE ROUTES
 // ============================================================================
 

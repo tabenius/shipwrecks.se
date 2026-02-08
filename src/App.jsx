@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
-import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, Upload as UploadIcon, LogIn, LogOut, Eye, Users, Lock, Trash2, MoreVertical, Settings, Printer, ChevronDown, ChevronUp } from 'lucide-react';
+import { MapPin, List, Map, Copy, Edit2, Upload, X, Navigation, NavigationOff, Search, Star, Menu, Download, Upload as UploadIcon, LogIn, LogOut, Eye, Users, Lock, Trash2, MoreVertical, Settings, Printer, ChevronDown, ChevronUp, User } from 'lucide-react';
 import mapLayersConfig from './data/map-layers.json';
 import themesConfig from './data/themes.json';
 import logger from './utils/logger';
@@ -15,6 +15,7 @@ import { calculateDistance, formatDistance } from './utils/distance';
 
 // Lazy load heavy components (code-splitting)
 const AuthModal = lazy(() => import('./components/AuthModal').then(m => ({ default: m.AuthModal })));
+const ProfileModal = lazy(() => import('./components/ProfileModal').then(m => ({ default: m.ProfileModal })));
 const HelpModal = lazy(() => import('./components/HelpModal').then(m => ({ default: m.HelpModal })));
 const RoutePlanningPanel = lazy(() => import('./components/RoutePlanningPanel').then(m => ({ default: m.RoutePlanningPanel })));
 const QuickActionsPanel = lazy(() => import('./components/QuickActionsPanel').then(m => ({ default: m.QuickActionsPanel })));
@@ -62,12 +63,14 @@ const ShipwreckExplorer = () => {
     return 'solarizedLight';
   });
 
-  // Consolidated modal state: null | 'login' | 'help' | 'loadRoute' | 'csvImport' | 'externalImage' | 'docLink'
+  // Consolidated modal state: null | 'login' | 'profile' | 'help' | 'loadRoute' | 'csvImport' | 'externalImage' | 'docLink'
   const [activeModal, setActiveModal] = useState(null);
 
   // Derived modal states and setters (backward compatible)
   const loginModalOpen = activeModal === 'login';
   const setLoginModalOpen = (v) => setActiveModal(v ? 'login' : null);
+  const profileModalOpen = activeModal === 'profile';
+  const setProfileModalOpen = (v) => setActiveModal(v ? 'profile' : null);
   const helpVisible = activeModal === 'help';
   const setHelpVisible = (v) => setActiveModal(typeof v === 'function' ? (v(helpVisible) ? 'help' : null) : (v ? 'help' : null));
   const loadRouteModalOpen = activeModal === 'loadRoute';
@@ -151,7 +154,14 @@ const ShipwreckExplorer = () => {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Authentication state from custom hook
-  const { currentUser, loginError, isLoggingIn, login, logout, clearError, register, forgotPassword, resendVerification } = useAuth();
+  const { currentUser, authToken, loginError, isLoggingIn, login, logout, clearError, register, forgotPassword, resendVerification } = useAuth();
+
+  // Handler for profile updates
+  const handleProfileUpdate = useCallback((updatedUser) => {
+    // The useAuth hook handles user state, but we need to trigger a re-render
+    // This will be called when avatar/profile is updated
+    logger.info('Profile updated:', updatedUser);
+  }, []);
 
   const [csvImportMode, setCsvImportMode] = useState('append');
   const csvModalJustOpened = React.useRef(false);
@@ -1411,15 +1421,28 @@ const ShipwreckExplorer = () => {
                       <input type="file" accept=".gpx,.xml" onChange={(e) => { importGPX(e); setDesktopMoreOpen(false); }} className="hidden" />
                     </label>
                     <hr className={`${currentTheme.border}`} />
-                    {/* Login/Logout */}
+                    {/* Login/Logout/Profile */}
                     {currentUser ? (
-                      <button
-                        onClick={() => { handleLogout(); setDesktopMoreOpen(false); }}
-                        className={`w-full px-2 py-1 rounded flex items-center space-x-2 text-sm ${currentTheme.buttonSecondary}`}
-                      >
-                        <LogOut className="w-4 h-4" />
-                        <span>{currentUser.displayName}</span>
-                      </button>
+                      <>
+                        <button
+                          onClick={() => { setProfileModalOpen(true); setDesktopMoreOpen(false); }}
+                          className={`w-full px-2 py-1 rounded flex items-center space-x-2 text-sm ${currentTheme.buttonSecondary}`}
+                        >
+                          {currentUser.avatarUrl ? (
+                            <img src={`${API_URL}${currentUser.avatarUrl}`} alt="" className="w-4 h-4 rounded-full object-cover" />
+                          ) : (
+                            <User className="w-4 h-4" />
+                          )}
+                          <span>{t.profile}</span>
+                        </button>
+                        <button
+                          onClick={() => { handleLogout(); setDesktopMoreOpen(false); }}
+                          className={`w-full px-2 py-1 rounded flex items-center space-x-2 text-sm ${currentTheme.buttonSecondary}`}
+                        >
+                          <LogOut className="w-4 h-4" />
+                          <span>{t.logout}</span>
+                        </button>
+                      </>
                     ) : (
                       <button
                         onClick={() => { setLoginModalOpen(true); setDesktopMoreOpen(false); }}
@@ -1608,13 +1631,26 @@ const ShipwreckExplorer = () => {
                 {currentUser ? t.loggedInAs : t.login}
               </span>
               {currentUser ? (
-                <button
-                  onClick={handleLogout}
-                  className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span className="text-sm">{currentUser.displayName}</span>
-                </button>
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={() => { setProfileModalOpen(true); setMobileMenuOpen(false); }}
+                    className={`px-3 py-1 rounded-lg flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
+                  >
+                    {currentUser.avatarUrl ? (
+                      <img src={`${API_URL}${currentUser.avatarUrl}`} alt="" className="w-5 h-5 rounded-full object-cover" />
+                    ) : (
+                      <User className="w-4 h-4" />
+                    )}
+                    <span className="text-sm">{currentUser.displayName}</span>
+                  </button>
+                  <button
+                    onClick={handleLogout}
+                    className={`px-2 py-1 rounded-lg ${currentTheme.buttonSecondary}`}
+                    title={t.logout}
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </div>
               ) : (
                 <button
                   onClick={() => setLoginModalOpen(true)}
@@ -1712,6 +1748,20 @@ const ShipwreckExplorer = () => {
             onResendVerification={resendVerification}
             error={loginError}
             isLoading={isLoggingIn}
+            theme={currentTheme}
+            t={t}
+          />
+        )}
+      </Suspense>
+
+      <Suspense fallback={<LoadingFallback />}>
+        {profileModalOpen && currentUser && (
+          <ProfileModal
+            isOpen={profileModalOpen}
+            onClose={() => setProfileModalOpen(false)}
+            user={currentUser}
+            authToken={authToken}
+            onProfileUpdate={handleProfileUpdate}
             theme={currentTheme}
             t={t}
           />

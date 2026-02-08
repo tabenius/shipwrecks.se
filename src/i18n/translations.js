@@ -160,6 +160,25 @@ const translations = {
     emailNotVerified: 'Please verify your email address before logging in',
     loginRequired: 'Please log in to access this feature',
     accountEmailExists: 'An account with this email already exists',
+
+    // Profile
+    profile: 'Profile',
+    avatar: 'Avatar',
+    changeAvatar: 'Change avatar',
+    removeAvatar: 'Remove avatar',
+    avatarHint: 'Click to upload (max 2MB, JPG/PNG/GIF/WebP)',
+    avatarUpdated: 'Avatar updated successfully',
+    avatarDeleted: 'Avatar deleted',
+    bio: 'Bio',
+    enterBio: 'Tell us about yourself...',
+    enterDisplayName: 'Enter your display name',
+    emailCannotChange: 'Email cannot be changed',
+    saveProfile: 'Save Profile',
+    saving: 'Saving...',
+    profileUpdated: 'Profile updated successfully',
+    memberSince: 'Member since',
+    invalidFileType: 'Please select an image file',
+    fileTooLarge: 'Image must be smaller than 2MB',
   },
   sv: {
     title: 'Svenska Vrakutforskaren',
@@ -318,6 +337,25 @@ const translations = {
     emailNotVerified: 'Verifiera din e-postadress innan du loggar in',
     loginRequired: 'Logga in för att använda denna funktion',
     accountEmailExists: 'Det finns redan ett konto med denna e-postadress',
+
+    // Profile
+    profile: 'Profil',
+    avatar: 'Profilbild',
+    changeAvatar: 'Byt profilbild',
+    removeAvatar: 'Ta bort profilbild',
+    avatarHint: 'Klicka för att ladda upp (max 2MB, JPG/PNG/GIF/WebP)',
+    avatarUpdated: 'Profilbild uppdaterad',
+    avatarDeleted: 'Profilbild borttagen',
+    bio: 'Om mig',
+    enterBio: 'Berätta om dig själv...',
+    enterDisplayName: 'Ange ditt visningsnamn',
+    emailCannotChange: 'E-post kan inte ändras',
+    saveProfile: 'Spara profil',
+    saving: 'Sparar...',
+    profileUpdated: 'Profilen uppdaterad',
+    memberSince: 'Medlem sedan',
+    invalidFileType: 'Välj en bildfil',
+    fileTooLarge: 'Bilden måste vara mindre än 2MB',
   }
 };
 

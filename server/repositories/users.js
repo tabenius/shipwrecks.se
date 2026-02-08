@@ -64,7 +64,7 @@ export async function create(userData) {
  * @returns {Promise<Object>}
  */
 export async function update(userId, updates) {
-  const allowedFields = ['display_name', 'group_id', 'email', 'password_hash'];
+  const allowedFields = ['display_name', 'group_id', 'email', 'password_hash', 'avatar_url', 'bio'];
   const fields = [];
   const values = [];
   let paramCount = 1;
