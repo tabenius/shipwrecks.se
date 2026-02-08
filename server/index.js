@@ -14,6 +14,8 @@ import { fileTypeFromFile } from 'file-type';
 import { parseGPX, generateGPX, validateGPX } from './gpx.js';
 import bcrypt from 'bcrypt';
 import rateLimit from 'express-rate-limit';
+import * as authService from './services/auth.js';
+import * as emailService from './services/email.js';
 
 // Database imports
 import { query as dbQuery, closePool } from './database.js';
@@ -66,12 +68,80 @@ export const logger = {
 // ============================================================================
 
 /**
+ * Middleware to require JWT authentication
+ * Validates Bearer token and attaches user to request
+ */
+async function requireJWTAuth(req, res, next) {
+  try {
+    // Check for Authorization header
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({
+        error: 'Authentication required',
+        code: 'AUTH_REQUIRED',
+        message: 'You must be logged in to perform this action'
+      });
+    }
+
+    const token = authHeader.substring(7);
+    const decoded = authService.verifyJWT(token);
+
+    if (!decoded) {
+      return res.status(401).json({
+        error: 'Invalid token',
+        code: 'INVALID_TOKEN',
+        message: 'Your session has expired. Please log in again.'
+      });
+    }
+
+    // Validate user still exists and is verified
+    const user = await usersRepo.findById(decoded.userId);
+
+    if (!user) {
+      return res.status(401).json({
+        error: 'Invalid user',
+        code: 'INVALID_USER',
+        message: 'User account no longer exists'
+      });
+    }
+
+    if (!user.email_verified) {
+      return res.status(403).json({
+        error: 'Email not verified',
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Please verify your email address before performing this action'
+      });
+    }
+
+    // Attach user to request
+    req.authenticatedUser = user;
+    req.userId = user.id;
+    next();
+
+  } catch (error) {
+    logger.error('JWT authentication middleware error:', error);
+    res.status(500).json({
+      error: 'Authentication failed',
+      code: 'AUTH_ERROR',
+      message: error.message
+    });
+  }
+}
+
+/**
  * Middleware to require authentication for modification endpoints
- * Validates that the userId in the request body/query exists in the database
+ * Supports both JWT tokens and legacy userId in body/query
  */
 async function requireAuth(req, res, next) {
   try {
-    // Check for userId in body (POST/PUT/DELETE) or query (GET)
+    // First try JWT authentication
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      return requireJWTAuth(req, res, next);
+    }
+
+    // Fall back to legacy userId-based auth
     const userId = req.body?.userId || req.query?.userId;
 
     if (!userId) {
@@ -372,60 +442,235 @@ const upload = multer({
 // AUTHENTICATION ROUTES
 // ============================================================================
 
+// Rate limiter for auth endpoints (more restrictive)
+const authRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10, // 10 attempts per 15 minutes
+  message: {
+    error: 'Too many attempts',
+    code: 'RATE_LIMITED',
+    message: 'Too many login attempts. Please try again later.',
+    retryAfter: 900
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
 /**
- * Login endpoint
- * POST /api/auth/login
- * Body: { username, password }
- * Returns: { user: { id, username, displayName, groupId, isAdmin } }
+ * Register a new user
+ * POST /api/auth/register
+ * Body: { email, password, displayName }
  */
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/register', authRateLimiter, async (req, res) => {
   try {
-    const { username, password } = req.body;
+    const { email, password, displayName } = req.body;
 
-    if (!username || !password) {
+    // Validate input
+    if (!email || !password) {
       return res.status(400).json({
-        error: 'Missing credentials',
-        code: 'MISSING_CREDENTIALS',
-        message: 'Username and password are required'
+        error: 'Missing required fields',
+        code: 'MISSING_FIELDS',
+        message: 'Email and password are required'
       });
     }
 
-    // Find user by username
-    const user = await usersRepo.findByUsername(username);
-
-    if (!user) {
-      // Use same error for both invalid username and password (security)
-      return res.status(401).json({
-        error: 'Invalid credentials',
-        code: 'INVALID_CREDENTIALS',
-        message: 'Invalid username or password'
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return res.status(400).json({
+        error: 'Invalid email',
+        code: 'INVALID_EMAIL',
+        message: 'Please enter a valid email address'
       });
     }
 
-    // Verify password
-    const isValidPassword = await bcrypt.compare(password, user.password_hash);
-
-    if (!isValidPassword) {
-      return res.status(401).json({
-        error: 'Invalid credentials',
-        code: 'INVALID_CREDENTIALS',
-        message: 'Invalid username or password'
+    // Validate password strength
+    if (password.length < 8) {
+      return res.status(400).json({
+        error: 'Password too short',
+        code: 'WEAK_PASSWORD',
+        message: 'Password must be at least 8 characters long'
       });
     }
 
-    // Return user data (excluding password hash)
-    res.json({
+    // Register user
+    const { user, verificationToken } = await authService.registerUser({
+      email,
+      password,
+      displayName
+    });
+
+    // Send verification email
+    await emailService.sendVerificationEmail(
+      user.email,
+      verificationToken,
+      user.display_name
+    );
+
+    res.status(201).json({
+      success: true,
+      message: 'Registration successful. Please check your email to verify your account.',
       user: {
         id: user.id,
-        username: user.username,
-        displayName: user.display_name,
-        groupId: user.group_id,
-        isAdmin: user.is_admin || false
+        email: user.email,
+        displayName: user.display_name
       }
     });
 
   } catch (error) {
+    logger.error('Registration error:', error);
+
+    if (error.message === 'EMAIL_EXISTS') {
+      return res.status(409).json({
+        error: 'Email already registered',
+        code: 'EMAIL_EXISTS',
+        message: 'An account with this email already exists'
+      });
+    }
+
+    res.status(500).json({
+      error: 'Registration failed',
+      code: 'REGISTRATION_ERROR',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * Verify email with token
+ * GET /api/auth/verify-email?token=...
+ */
+app.get('/api/auth/verify-email', async (req, res) => {
+  try {
+    const { token } = req.query;
+
+    if (!token) {
+      return res.status(400).json({
+        error: 'Missing token',
+        code: 'MISSING_TOKEN',
+        message: 'Verification token is required'
+      });
+    }
+
+    const user = await authService.verifyEmail(token);
+
+    // Send welcome email
+    await emailService.sendWelcomeEmail(user.email, user.displayName);
+
+    res.json({
+      success: true,
+      message: 'Email verified successfully. You can now log in.',
+      user
+    });
+
+  } catch (error) {
+    logger.error('Email verification error:', error);
+
+    if (error.message === 'INVALID_TOKEN') {
+      return res.status(400).json({
+        error: 'Invalid or expired token',
+        code: 'INVALID_TOKEN',
+        message: 'This verification link is invalid or has expired. Please request a new one.'
+      });
+    }
+
+    res.status(500).json({
+      error: 'Verification failed',
+      code: 'VERIFICATION_ERROR',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * Resend verification email
+ * POST /api/auth/resend-verification
+ * Body: { email }
+ */
+app.post('/api/auth/resend-verification', authRateLimiter, async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        error: 'Missing email',
+        code: 'MISSING_EMAIL',
+        message: 'Email is required'
+      });
+    }
+
+    const { user, verificationToken } = await authService.resendVerification(email);
+
+    await emailService.sendVerificationEmail(
+      user.email,
+      verificationToken,
+      user.displayName
+    );
+
+    res.json({
+      success: true,
+      message: 'Verification email sent. Please check your inbox.'
+    });
+
+  } catch (error) {
+    logger.error('Resend verification error:', error);
+
+    // Don't reveal if email exists or not
+    res.json({
+      success: true,
+      message: 'If an unverified account exists with this email, a verification link has been sent.'
+    });
+  }
+});
+
+/**
+ * Login endpoint
+ * POST /api/auth/login
+ * Body: { email, password }
+ * Returns: { user, token }
+ */
+app.post('/api/auth/login', authRateLimiter, async (req, res) => {
+  try {
+    const { email, password, username } = req.body;
+
+    // Support both email and username for backwards compatibility
+    const loginEmail = email || username;
+
+    if (!loginEmail || !password) {
+      return res.status(400).json({
+        error: 'Missing credentials',
+        code: 'MISSING_CREDENTIALS',
+        message: 'Email and password are required'
+      });
+    }
+
+    const { user, token } = await authService.authenticateUser(loginEmail, password);
+
+    res.json({
+      success: true,
+      user,
+      token
+    });
+
+  } catch (error) {
     logger.error('Login error:', error);
+
+    if (error.message === 'INVALID_CREDENTIALS') {
+      return res.status(401).json({
+        error: 'Invalid credentials',
+        code: 'INVALID_CREDENTIALS',
+        message: 'Invalid email or password'
+      });
+    }
+
+    if (error.message === 'EMAIL_NOT_VERIFIED') {
+      return res.status(403).json({
+        error: 'Email not verified',
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Please verify your email address before logging in'
+      });
+    }
+
     res.status(500).json({
       error: 'Login failed',
       code: 'LOGIN_ERROR',
@@ -435,13 +680,133 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 /**
+ * Request password reset
+ * POST /api/auth/forgot-password
+ * Body: { email }
+ */
+app.post('/api/auth/forgot-password', authRateLimiter, async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        error: 'Missing email',
+        code: 'MISSING_EMAIL',
+        message: 'Email is required'
+      });
+    }
+
+    const result = await authService.requestPasswordReset(email);
+
+    if (result.resetToken) {
+      await emailService.sendPasswordResetEmail(
+        result.email,
+        result.resetToken
+      );
+    }
+
+    // Always return success to not reveal if email exists
+    res.json({
+      success: true,
+      message: 'If an account exists with this email, a password reset link has been sent.'
+    });
+
+  } catch (error) {
+    logger.error('Password reset request error:', error);
+    res.json({
+      success: true,
+      message: 'If an account exists with this email, a password reset link has been sent.'
+    });
+  }
+});
+
+/**
+ * Reset password with token
+ * POST /api/auth/reset-password
+ * Body: { token, newPassword }
+ */
+app.post('/api/auth/reset-password', async (req, res) => {
+  try {
+    const { token, newPassword } = req.body;
+
+    if (!token || !newPassword) {
+      return res.status(400).json({
+        error: 'Missing fields',
+        code: 'MISSING_FIELDS',
+        message: 'Token and new password are required'
+      });
+    }
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({
+        error: 'Password too short',
+        code: 'WEAK_PASSWORD',
+        message: 'Password must be at least 8 characters long'
+      });
+    }
+
+    await authService.resetPassword(token, newPassword);
+
+    res.json({
+      success: true,
+      message: 'Password reset successfully. You can now log in with your new password.'
+    });
+
+  } catch (error) {
+    logger.error('Password reset error:', error);
+
+    if (error.message === 'INVALID_TOKEN') {
+      return res.status(400).json({
+        error: 'Invalid or expired token',
+        code: 'INVALID_TOKEN',
+        message: 'This reset link is invalid or has expired. Please request a new one.'
+      });
+    }
+
+    res.status(500).json({
+      error: 'Password reset failed',
+      code: 'RESET_ERROR',
+      message: error.message
+    });
+  }
+});
+
+/**
  * Get current user info
  * GET /api/auth/me
- * Query: ?userId=...
- * Returns: { user: { id, username, displayName, groupId, isAdmin } }
+ * Headers: Authorization: Bearer <token>
+ * Or Query: ?userId=... (legacy)
  */
 app.get('/api/auth/me', async (req, res) => {
   try {
+    // Try JWT auth first
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.substring(7);
+      const decoded = authService.verifyJWT(token);
+
+      if (!decoded) {
+        return res.status(401).json({
+          error: 'Invalid token',
+          code: 'INVALID_TOKEN',
+          message: 'Your session has expired. Please log in again.'
+        });
+      }
+
+      const user = await authService.getUserById(decoded.userId);
+
+      if (!user) {
+        return res.status(401).json({
+          error: 'Invalid user',
+          code: 'INVALID_USER',
+          message: 'User session is no longer valid'
+        });
+      }
+
+      return res.json({ user });
+    }
+
+    // Fall back to legacy userId-based auth
     const { userId } = req.query;
 
     if (!userId) {
@@ -465,10 +830,12 @@ app.get('/api/auth/me', async (req, res) => {
     res.json({
       user: {
         id: user.id,
+        email: user.email,
         username: user.username,
         displayName: user.display_name,
         groupId: user.group_id,
-        isAdmin: user.is_admin || false
+        isAdmin: user.is_admin || false,
+        emailVerified: user.email_verified
       }
     });
 

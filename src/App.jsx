@@ -14,7 +14,7 @@ import { API_URL } from './utils/config';
 import { calculateDistance, formatDistance } from './utils/distance';
 
 // Lazy load heavy components (code-splitting)
-const LoginModal = lazy(() => import('./components/LoginModal').then(m => ({ default: m.LoginModal })));
+const AuthModal = lazy(() => import('./components/AuthModal').then(m => ({ default: m.AuthModal })));
 const HelpModal = lazy(() => import('./components/HelpModal').then(m => ({ default: m.HelpModal })));
 const RoutePlanningPanel = lazy(() => import('./components/RoutePlanningPanel').then(m => ({ default: m.RoutePlanningPanel })));
 const QuickActionsPanel = lazy(() => import('./components/QuickActionsPanel').then(m => ({ default: m.QuickActionsPanel })));
@@ -151,7 +151,7 @@ const ShipwreckExplorer = () => {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Authentication state from custom hook
-  const { currentUser, loginError, isLoggingIn, login, logout, clearError } = useAuth();
+  const { currentUser, loginError, isLoggingIn, login, logout, clearError, register, forgotPassword, resendVerification } = useAuth();
 
   const [csvImportMode, setCsvImportMode] = useState('append');
   const csvModalJustOpened = React.useRef(false);
@@ -1703,10 +1703,13 @@ const ShipwreckExplorer = () => {
 
       <Suspense fallback={<LoadingFallback />}>
         {loginModalOpen && (
-          <LoginModal
+          <AuthModal
             isOpen={loginModalOpen}
             onClose={() => { setLoginModalOpen(false); clearError(); }}
             onLogin={login}
+            onRegister={register}
+            onForgotPassword={forgotPassword}
+            onResendVerification={resendVerification}
             error={loginError}
             isLoading={isLoggingIn}
             theme={currentTheme}
