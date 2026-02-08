@@ -121,6 +121,11 @@ export function AuthModal({
   };
 
   const displayError = localError || error;
+  const isEmailNotVerifiedError = error && (
+    error.includes('verify your email') ||
+    error.includes('verifiera din e-post') ||
+    error.includes('EMAIL_NOT_VERIFIED')
+  );
 
   const renderLogin = () => (
     <form onSubmit={handleLogin} className="space-y-4">
@@ -158,9 +163,28 @@ export function AuthModal({
       </div>
 
       {displayError && (
-        <div className="flex items-center gap-2 text-red-500 text-sm">
-          <AlertCircle className="w-4 h-4 flex-shrink-0" />
-          <span>{displayError}</span>
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-red-500 text-sm">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>{displayError}</span>
+          </div>
+          {isEmailNotVerifiedError && email && (
+            <button
+              type="button"
+              onClick={handleResendVerification}
+              disabled={isLoading}
+              className={`text-blue-500 hover:underline text-sm ${isLoading ? 'opacity-50' : ''}`}
+            >
+              {t.resendVerification || 'Resend verification email'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {successMessage && (
+        <div className="flex items-center gap-2 text-green-600 text-sm">
+          <CheckCircle className="w-4 h-4 flex-shrink-0" />
+          <span>{successMessage}</span>
         </div>
       )}
 
