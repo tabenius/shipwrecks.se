@@ -188,7 +188,9 @@ export async function authenticateUser(email, password) {
       username: user.username,
       displayName: user.display_name,
       groupId: user.group_id,
-      isAdmin: user.is_admin || false
+      isAdmin: user.is_admin || false,
+      avatarUrl: user.avatar_url,
+      bio: user.bio
     },
     token
   };
@@ -312,7 +314,9 @@ export async function getUserById(userId) {
     displayName: user.display_name,
     groupId: user.group_id,
     isAdmin: user.is_admin || false,
-    emailVerified: user.email_verified
+    emailVerified: user.email_verified,
+    avatarUrl: user.avatar_url,
+    bio: user.bio
   };
 }
 
