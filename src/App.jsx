@@ -1464,6 +1464,31 @@ const ShipwreckExplorer = () => {
                 </div>
               )}
             </div>
+
+            {/* User avatar button - visible in header */}
+            {currentUser ? (
+              <button
+                onClick={() => setProfileModalOpen(true)}
+                className={`px-2 py-1 rounded-lg border flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
+                title={currentUser.displayName}
+              >
+                {currentUser.avatarUrl ? (
+                  <img src={`${API_URL}${currentUser.avatarUrl}`} alt="" className="w-5 h-5 rounded-full object-cover" />
+                ) : (
+                  <User className="w-4 h-4" />
+                )}
+                <span className="text-sm max-w-24 truncate">{currentUser.displayName}</span>
+              </button>
+            ) : (
+              <button
+                onClick={() => setLoginModalOpen(true)}
+                className={`px-2 py-1 rounded-lg border flex items-center space-x-2 ${currentTheme.buttonSecondary}`}
+                title={t.login}
+              >
+                <LogIn className="w-4 h-4" />
+                <span className="text-sm">{t.login}</span>
+              </button>
+            )}
           </div>
 
           {/* Backdrop to close desktop more menu */}
@@ -1482,6 +1507,30 @@ const ShipwreckExplorer = () => {
             >
               <Search className="w-5 h-5" />
             </button>
+            {/* Mini avatar button for mobile */}
+            {currentUser ? (
+              <button
+                onClick={() => setProfileModalOpen(true)}
+                className={`p-1 rounded-lg ${currentTheme.cardBg} border ${currentTheme.border}`}
+                title={currentUser.displayName}
+              >
+                {currentUser.avatarUrl ? (
+                  <img src={`${API_URL}${currentUser.avatarUrl}`} alt="" className="w-7 h-7 rounded-full object-cover" />
+                ) : (
+                  <div className={`w-7 h-7 rounded-full flex items-center justify-center ${currentTheme.buttonSecondary}`}>
+                    <User className="w-4 h-4" />
+                  </div>
+                )}
+              </button>
+            ) : (
+              <button
+                onClick={() => setLoginModalOpen(true)}
+                className={`p-2 rounded-lg ${currentTheme.cardBg} ${currentTheme.text} border ${currentTheme.border}`}
+                title={t.login}
+              >
+                <LogIn className="w-5 h-5" />
+              </button>
+            )}
             <button
               onClick={() => setMobileMenuOpen(prev => !prev)}
               className={`p-2 rounded-lg ${currentTheme.cardBg} ${currentTheme.text} border ${currentTheme.border}`}
