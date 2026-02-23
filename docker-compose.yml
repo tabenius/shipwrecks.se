@@ -33,7 +33,7 @@ services:
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
     ports:
-      - "${APP_PORT:-3001}:3001"
+      - "${APP_PORT:-5555}:5555"
     depends_on:
       postgres:
         condition: service_healthy
