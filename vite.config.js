@@ -4,9 +4,10 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   server: {
+    host: true,
     port: 4444,
     open: true,
-    allowedHosts: ["wreck.survivors.se"]
+    allowedHosts: ["vrak.ragbaz.xyz"],
   },
   build: {
     rollupOptions: {
