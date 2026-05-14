@@ -215,7 +215,7 @@ async function requireAdmin(req, res, next) {
 
 // Initialize Express
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PORT || 5555
 
 // Trust proxy - required for rate limiting behind reverse proxy (nginx, etc.)
 // This allows express-rate-limit to use X-Forwarded-For header for client IP
