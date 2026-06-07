@@ -14,6 +14,7 @@ import { fileTypeFromFile } from 'file-type';
 import { parseGPX, generateGPX, validateGPX } from './gpx.js';
 import bcrypt from 'bcrypt';
 import rateLimit from 'express-rate-limit';
+import helmet from 'helmet';
 import * as authService from './services/auth.js';
 import * as emailService from './services/email.js';
 
@@ -131,50 +132,11 @@ async function requireJWTAuth(req, res, next) {
 
 /**
  * Middleware to require authentication for modification endpoints
- * Supports both JWT tokens and legacy userId in body/query
+ * Delegates to requireJWTAuth — a bare userId in body/query is NOT accepted
+ * as proof of identity (that was a privilege-escalation / impersonation hole).
  */
 async function requireAuth(req, res, next) {
-  try {
-    // First try JWT authentication
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      return requireJWTAuth(req, res, next);
-    }
-
-    // Fall back to legacy userId-based auth
-    const userId = req.body?.userId || req.query?.userId;
-
-    if (!userId) {
-      return res.status(401).json({
-        error: 'Authentication required',
-        code: 'AUTH_REQUIRED',
-        message: 'You must be logged in to perform this action'
-      });
-    }
-
-    // Validate user exists in database
-    const user = await usersRepo.findById(userId);
-
-    if (!user) {
-      return res.status(401).json({
-        error: 'Invalid user',
-        code: 'INVALID_USER',
-        message: 'User ID does not exist or is no longer valid'
-      });
-    }
-
-    // Attach user to request for use in route handlers
-    req.authenticatedUser = user;
-    next();
-
-  } catch (error) {
-    logger.error('Authentication middleware error:', error);
-    res.status(500).json({
-      error: 'Authentication failed',
-      code: 'AUTH_ERROR',
-      message: error.message
-    });
-  }
+  return requireJWTAuth(req, res, next);
 }
 
 /**
@@ -220,6 +182,14 @@ const PORT = process.env.PORT || 5555
 // Trust proxy - required for rate limiting behind reverse proxy (nginx, etc.)
 // This allows express-rate-limit to use X-Forwarded-For header for client IP
 app.set('trust proxy', 1);
+
+// Security headers (helmet). This is a JSON API that also serves user-uploaded
+// images from /uploads which the frontend embeds from a different origin, so we
+// relax CORP to cross-origin; everything else uses helmet's secure defaults
+// (HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, etc.).
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+}));
 
 // Initialize Stripe
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
@@ -722,7 +692,7 @@ app.post('/api/auth/forgot-password', authRateLimiter, async (req, res) => {
  * POST /api/auth/reset-password
  * Body: { token, newPassword }
  */
-app.post('/api/auth/reset-password', async (req, res) => {
+app.post('/api/auth/reset-password', authRateLimiter, async (req, res) => {
   try {
     const { token, newPassword } = req.body;
 
@@ -1058,7 +1028,7 @@ app.get('/api/config', (req, res) => {
 });
 
 // Create payment intent
-app.post('/api/create-payment-intent', async (req, res) => {
+app.post('/api/create-payment-intent', requireJWTAuth, async (req, res) => {
   try {
     const { amount, currency = 'usd', description, userId } = req.body;
 
@@ -1068,6 +1038,10 @@ app.post('/api/create-payment-intent', async (req, res) => {
 
     if (!userId) {
       return res.status(400).json({ error: 'userId is required' });
+    }
+
+    if (userId !== req.authenticatedUser.id) {
+      return res.status(403).json({ error: 'Forbidden' });
     }
 
     const paymentIntent = await stripe.paymentIntents.create({
@@ -1094,9 +1068,13 @@ app.post('/api/create-payment-intent', async (req, res) => {
 });
 
 // Create checkout session
-app.post('/api/create-checkout-session', async (req, res) => {
+app.post('/api/create-checkout-session', requireJWTAuth, async (req, res) => {
   try {
     const { priceId, successUrl, cancelUrl } = req.body;
+
+    if (req.body.userId && req.body.userId !== req.authenticatedUser.id) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
 
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
@@ -1118,12 +1096,16 @@ app.post('/api/create-checkout-session', async (req, res) => {
 });
 
 // Check user's premium status
-app.get('/api/premium/status/:userId', async (req, res) => {
+app.get('/api/premium/status/:userId', requireJWTAuth, async (req, res) => {
   try {
     const { userId } = req.params;
 
     if (!userId) {
       return res.status(400).json({ error: 'userId is required' });
+    }
+
+    if (userId !== req.authenticatedUser.id && !req.authenticatedUser.is_admin) {
+      return res.status(403).json({ error: 'Forbidden' });
     }
 
     const status = await checkPremiumStatus(userId);
@@ -1135,12 +1117,16 @@ app.get('/api/premium/status/:userId', async (req, res) => {
 });
 
 // Get user's payment history
-app.get('/api/payments/history/:userId', async (req, res) => {
+app.get('/api/payments/history/:userId', requireJWTAuth, async (req, res) => {
   try {
     const { userId } = req.params;
 
     if (!userId) {
       return res.status(400).json({ error: 'userId is required' });
+    }
+
+    if (userId !== req.authenticatedUser.id && !req.authenticatedUser.is_admin) {
+      return res.status(403).json({ error: 'Forbidden' });
     }
 
     const payments = await getUserPayments(userId);
@@ -1416,7 +1402,7 @@ function parseYear(yearInput) {
 }
 
 // Upload and parse CSV
-app.post('/api/import/upload', upload.single('file'), async (req, res) => {
+app.post('/api/import/upload', requireJWTAuth, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({
@@ -1624,7 +1610,7 @@ app.post('/api/import/server', requireAuth, requireAdmin, async (req, res) => {
 // ============================================================================
 
 // Import GPX file
-app.post('/api/import/gpx', upload.single('file'), async (req, res) => {
+app.post('/api/import/gpx', requireJWTAuth, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({
@@ -2296,12 +2282,13 @@ app.get('/api/users/:userId/revisions', async (req, res) => {
 // ============================================================================
 
 // Save wrecks (bulk upsert)
-app.post('/api/wrecks/save', requireAuth, async (req, res) => {
+app.post('/api/wrecks/save', requireAuth, requireAdmin, async (req, res) => {
   try {
     const { wrecks, userId, groupId } = req.body;
 
-    if (!Array.isArray(wrecks)) {
-      return res.status(400).json({ error: 'Wrecks must be an array' });
+    if (!Array.isArray(wrecks) || wrecks.length === 0) {
+      // A non-array or empty array would wipe the entire wrecks table via deleteAll()
+      return res.status(400).json({ error: 'refusing empty bulk save' });
     }
 
     // Delete all existing wrecks and insert new ones
