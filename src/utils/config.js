@@ -3,7 +3,7 @@
  */
 
 // API URL - defaults to production URL if not set
-export const API_URL = import.meta.env.VITE_API_URL || 'https://vrak.ragbaz.xyz';
+export const API_URL = import.meta.env.VITE_API_URL || 'https://vrak.ragbaz.cc';
 
 // Session timeout (30 minutes in milliseconds)
 export const SESSION_TIMEOUT = 30 * 60 * 1000;

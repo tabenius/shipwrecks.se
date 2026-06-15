@@ -7,7 +7,7 @@ export default defineConfig({
     host: true,
     port: 4444,
     open: true,
-    allowedHosts: ["vrak.ragbaz.xyz"],
+    allowedHosts: ["vrak.ragbaz.cc"],
   },
   build: {
     rollupOptions: {
